@@ -98,17 +98,17 @@ export const createItemsSlice: StateCreator<AppStore, [], [], ItemsSlice> = (set
     if (!current) return false
 
     const newEstimatedPrice =
-      data.estimatedPrice !== undefined
-        ? data.estimatedPrice === null
-          ? undefined
-          : Math.round((data.estimatedPrice as number) * 100)
+      'estimatedPrice' in data
+        ? data.estimatedPrice !== undefined
+          ? Math.round(data.estimatedPrice * 100)
+          : undefined
         : current.estimatedPrice
 
     const newActualPrice =
-      data.actualPrice !== undefined
-        ? data.actualPrice === null
-          ? undefined
-          : Math.round((data.actualPrice as number) * 100)
+      'actualPrice' in data
+        ? data.actualPrice !== undefined
+          ? Math.round(data.actualPrice * 100)
+          : undefined
         : current.actualPrice
 
     const newStoreId = 'storeId' in data ? data.storeId : current.storeId
@@ -128,10 +128,18 @@ export const createItemsSlice: StateCreator<AppStore, [], [], ItemsSlice> = (set
       if (isDuplicate) return false
     }
 
-    const shouldRecord =
+    // actualPrice takes priority — but only sync when it actually changed
+    const shouldSyncActual =
+      newStoreId != null && newActualPrice !== undefined && newActualPrice !== current.actualPrice
+
+    const shouldSyncEstimated =
+      !shouldSyncActual &&
       newStoreId != null &&
       newEstimatedPrice !== undefined &&
       (data.estimatedPrice !== undefined || 'storeId' in data)
+
+    const shouldRecord = shouldSyncActual || shouldSyncEstimated
+    const syncPrice = shouldSyncActual ? newActualPrice! : newEstimatedPrice
 
     const priceRecord: PriceRecord | null = shouldRecord
       ? {
@@ -139,7 +147,7 @@ export const createItemsSlice: StateCreator<AppStore, [], [], ItemsSlice> = (set
           productName: newName,
           productKey: newProductKey,
           storeId: newStoreId!,
-          price: newEstimatedPrice!,
+          price: syncPrice!,
           recordedAt: now(),
         }
       : null
@@ -169,7 +177,7 @@ export const createItemsSlice: StateCreator<AppStore, [], [], ItemsSlice> = (set
           newProductPrices,
           newName,
           newStoreId!,
-          newEstimatedPrice!,
+          syncPrice!,
           updateTs
         )
       }
