@@ -187,8 +187,8 @@ productPrices: ProductPrice[]    // tabela atual (upsert); uma entrada por produ
 | `deleteList(id)` | Remove lista + itens + histórico associados |
 | `completeList(id)` | Cria `PurchaseHistory` snapshot e marca `isCompleted: true` |
 | `duplicateList(id)` | Copia lista + itens (`isPurchased: false`), retorna novo `id` |
-| `addItem({ listId, name, ... })` | Adiciona item; retorna `false` se duplicado na lista; faz upsert em `productPrices` |
-| `updateItem(id, data)` | Atualiza item; propaga renomeação para `priceHistory` e `productPrices`; retorna `false` se duplicado |
+| `addItem({ listId, name, ... })` | Adiciona item; retorna `false` se duplicado na lista; faz upsert em `productPrices` com `estimatedPrice` |
+| `updateItem(id, data)` | Atualiza item; propaga renomeação para `priceHistory` e `productPrices`; retorna `false` se duplicado. Campos de preço ausentes do payload preservam o valor atual; campos presentes com `undefined` limpam o valor. Sync de preço: `actualPrice` tem prioridade quando muda (`newActualPrice !== current.actualPrice`); se `actualPrice` não mudou, `estimatedPrice` é sincronizado. |
 | `deleteItem(id)` | Remove item |
 | `reorderItems(listId, orderedIds)` | Atualiza `order` de todos os itens conforme novo array de IDs |
 | `addCategory({ name, icon?, color? })` | Cria categoria personalizada |

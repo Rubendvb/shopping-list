@@ -126,7 +126,7 @@ Key action semantics:
 - `addProductPrice`, `removeProductPrice` manage manual additions/removals of store price entries for a product.
 - `importData(data)` replaces the entire store state (used by the backup restore flow).
 - `addItem` auto-assigns `order = max(existing orders) + 1` so new items always land at the bottom in manual sort. Returns `false` if an item with the exact same name already exists in the list. It also upserts the price into `productPrices`.
-- `updateItem` returns `false` if the new name duplicates an existing item. It automatically syncs the product name in `priceHistory` and `productPrices` for global name corrections, and upserts the new price.
+- `updateItem` returns `false` if the new name duplicates an existing item. It automatically syncs the product name in `priceHistory` and `productPrices` for global name corrections, and upserts the new price. **Price field semantics**: a key absent from `data` preserves the current value; a key present with `undefined` clears the field (e.g., `{ estimatedPrice: undefined }` zeroes the price). **Sync priority**: `actualPrice` is synced to `productPrices` only when it actually changed (`newActualPrice !== current.actualPrice`); otherwise `estimatedPrice` is synced if it was part of the update. This prevents the edit dialog (which always re-sends the current `actualPrice`) from blocking `estimatedPrice` updates to the comparator.
 
 ### Store helpers (`store/helpers.ts`)
 
