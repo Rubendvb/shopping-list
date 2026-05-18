@@ -1,5 +1,5 @@
 'use client'
-import { useState, useMemo, useRef } from 'react'
+import { useState, useMemo, useRef, useLayoutEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { notFound } from 'next/navigation'
 import { useShallow } from 'zustand/react/shallow'
@@ -88,6 +88,15 @@ export function ListDetailClient({ listId }: { listId: string }) {
   const storeCompleteList = useAppStore((s) => s.completeList)
   const storeDuplicateList = useAppStore((s) => s.duplicateList)
   const storeReorderItems = useAppStore((s) => s.reorderItems)
+
+  const savedScrollRef = useRef<number | null>(null)
+
+  // Restore scroll position after item reorder caused by toggle (runs before browser paint)
+  useLayoutEffect(() => {
+    if (savedScrollRef.current === null) return
+    document.querySelector('main')?.scrollTo({ top: savedScrollRef.current, behavior: 'instant' })
+    savedScrollRef.current = null
+  })
 
   const [search, setSearch] = useState('')
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -179,6 +188,7 @@ export function ListDetailClient({ listId }: { listId: string }) {
   const progress = listItems.length > 0 ? (purchased / listItems.length) * 100 : 0
 
   function toggleItem(itemId: string, isPurchased: boolean) {
+    savedScrollRef.current = document.querySelector('main')?.scrollTop ?? null
     storeUpdateItem(itemId, { isPurchased })
   }
 
