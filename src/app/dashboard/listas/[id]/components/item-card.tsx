@@ -85,6 +85,7 @@ export const SortableItemCard = React.memo(function SortableItemCard({
 
           <button
             onClick={() => onToggle(item.id, !item.isPurchased)}
+            aria-label={item.isPurchased ? 'Desmarcar item' : 'Marcar como comprado'}
             className="shrink-0 cursor-pointer disabled:cursor-default"
             disabled={isCompleted}
           >

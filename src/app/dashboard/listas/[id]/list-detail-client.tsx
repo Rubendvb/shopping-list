@@ -65,6 +65,7 @@ import { SortableItemCard, priorityOrder } from './components/item-card'
 import { EditItemDialog } from './components/edit-item-dialog'
 import { EditListDialog } from './components/edit-list-dialog'
 import { AddItemForm } from './components/add-item-form'
+import { MarkPurchasedDialog } from './components/mark-purchased-dialog'
 
 export function ListDetailClient({ listId }: { listId: string }) {
   const router = useRouter()
@@ -108,6 +109,7 @@ export function ListDetailClient({ listId }: { listId: string }) {
   const [confirmCompleteOpen, setConfirmCompleteOpen] = useState(false)
   const [editListOpen, setEditListOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<Item | null>(null)
+  const [pendingPurchaseItem, setPendingPurchaseItem] = useState<Item | null>(null)
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -188,8 +190,25 @@ export function ListDetailClient({ listId }: { listId: string }) {
   const progress = listItems.length > 0 ? (purchased / listItems.length) * 100 : 0
 
   function toggleItem(itemId: string, isPurchased: boolean) {
+    // When marking as purchased, prompt for actual price if none is set
+    if (isPurchased) {
+      const item = listItems.find((i) => i.id === itemId)
+      if (item && item.actualPrice === undefined) {
+        setPendingPurchaseItem(item)
+        return
+      }
+    }
     savedScrollRef.current = document.querySelector('main')?.scrollTop ?? null
     storeUpdateItem(itemId, { isPurchased })
+  }
+
+  function handleMarkPurchasedConfirm(itemId: string, actualPriceCents: number | undefined) {
+    setPendingPurchaseItem(null)
+    savedScrollRef.current = document.querySelector('main')?.scrollTop ?? null
+    storeUpdateItem(itemId, {
+      isPurchased: true,
+      ...(actualPriceCents !== undefined ? { actualPrice: actualPriceCents / 100 } : {}),
+    })
   }
 
   function deleteItem(itemId: string) {
@@ -552,6 +571,13 @@ export function ListDetailClient({ listId }: { listId: string }) {
       {!list.isCompleted && !shoppingMode && (
         <AddItemForm listId={listId} categories={categories} stores={stores} />
       )}
+
+      {/* Mark as purchased dialog — prompts for actual price when none is set */}
+      <MarkPurchasedDialog
+        item={pendingPurchaseItem}
+        onConfirm={handleMarkPurchasedConfirm}
+        onCancel={() => setPendingPurchaseItem(null)}
+      />
 
       {/* Edit item dialog */}
       <EditItemDialog
