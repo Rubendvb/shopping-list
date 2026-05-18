@@ -15,25 +15,27 @@ Aplicativo web de gerenciamento de listas de compras. Single-user, sem autentica
 - Edição de itens via dialog com todos os campos (incluindo preço real e notas)
 - Marcar itens como comprados
 - Filtro por categoria, status (comprado/pendente) e busca por nome
-- Ordenação por prioridade, nome, categoria ou **manual (drag & drop)**
+- Ordenação por prioridade, nome, categoria, loja ou **manual (drag & drop)**
+- Agrupamento de itens por loja quando ordenação = "Loja"
 - Controle de orçamento com barra colorida (verde/laranja/vermelho) e mensagem de status
 - Concluir lista → salva snapshot no histórico (com validação para listas sem itens comprados)
 - Histórico de compras com cards expansíveis e detalhamento completo
-- Estatísticas: gastos por categoria, gráfico mensal, itens mais comprados, sugestões inteligentes com ação de adicionar
-- Gerenciamento de Lojas: cadastro de lojas padrão e personalizadas
-- Comparador de Preços: histórico de preços registrados por produto e loja
+- Estatísticas: gastos por categoria, gráfico mensal, itens mais comprados, sugestões inteligentes com ação de adicionar; filtro de período
+- Gerenciamento de Lojas (`/dashboard/lojas`): cadastro de lojas padrão (13) e personalizadas
 - 12 categorias padrão baseadas em seções de supermercado + categorias personalizadas
 - Dark mode (next-themes)
 - Layout responsivo com sidebar (mobile: hamburger menu)
 - Badge de contagem de listas ativas na sidebar
 - Modo de compras (exibe apenas checkbox + nome, oculta formulários e filtros)
 - Duplicar lista (cópia com itens, `isPurchased: false`)
-- Templates de lista pré-configurados (Mercado, Churrasco, Faxina, Festa)
+- Templates de lista pré-configurados (Mercado básico, Churrasco, Faxina doméstica, Festa)
+- **Autocomplete de nome de item**: dropdown com sugestões de produtos já registrados (preços, categoria, unidade)
+- **Busca global** (`Cmd+K` / `Ctrl+K`): modal que busca itens em todas as listas ativas
 - Compartilhar lista como texto (Web Share API + fallback clipboard)
 - Exportar/importar dados como JSON (backup)
 - Notificações de feedback (Toasts) e diálogos de confirmação
-- PWA: app instalável (`manifest.webmanifest`, ícones, `apple-touch-icon`)
-- Filtro de período nas estatísticas (último mês, 3 meses, 6 meses, ano, tudo)
+- PWA: app instalável (`manifest.webmanifest`, ícones)
+- Guard de armazenamento cheio: toast de erro quando localStorage lança `QuotaExceededError`
 
 ---
 
@@ -67,22 +69,28 @@ shopping-list/
     │   ├── page.tsx                # Redireciona para /dashboard
     │   ├── globals.css             # Variáveis CSS de tema (light/dark) + Tailwind
     │   └── dashboard/
-    │       ├── layout.tsx          # Layout com <Sidebar> + <Toaster>
+    │       ├── layout.tsx          # Layout com <Sidebar>, <GlobalSearch> + <Toaster>
     │       ├── page.tsx            # Home: cards de resumo + listas recentes
     │       ├── listas/
     │       │   ├── page.tsx        # Wrapper → <ListsClient>
     │       │   ├── lists-client.tsx        # CRUD de listas + templates
     │       │   └── [id]/
     │       │       ├── page.tsx    # Wrapper → <ListDetailClient listId={id}>
-    │       │       ├── list-detail-client.tsx  # Detalhe da lista, header, drag & drop wrapper
-    │       │       └── components/ # Componentes interativos modulares
-    │       │           ├── add-item-form.tsx
+    │       │       ├── list-detail-client.tsx  # Detalhe: header, drag & drop, filtros
+    │       │       └── components/
+    │       │           ├── add-item-form.tsx       # Formulário de adição com autocomplete
     │       │           ├── budget-card.tsx
     │       │           ├── edit-item-dialog.tsx
-    │       │           └── item-card.tsx
+    │       │           ├── edit-list-dialog.tsx
+    │       │           ├── item-card.tsx
+    │       │           ├── price-alert-banner.tsx  # Banner de alerta de preço no topo
+    │       │           └── suggestion-hint.tsx     # Hint de preço mínimo/médio
     │       ├── precos/
     │       │   ├── page.tsx        # Wrapper → <PricesClient>
     │       │   └── prices-client.tsx       # Visão centralizada de comparação de preços
+    │       ├── lojas/
+    │       │   ├── page.tsx        # Wrapper → <StoresClient>
+    │       │   └── stores-client.tsx       # Gerenciamento de lojas (add/delete custom)
     │       ├── estatisticas/
     │       │   └── page.tsx        # Estatísticas com filtro de período
     │       ├── historico/
@@ -90,15 +98,14 @@ shopping-list/
     │       ├── categorias/
     │       │   ├── page.tsx        # Wrapper → <CategoriesClient>
     │       │   └── categories-client.tsx
-    │       ├── lojas/
-    │       │   ├── page.tsx        # Wrapper → <StoresClient>
-    │       │   └── stores-client.tsx
     │       └── configuracoes/
     │           └── page.tsx        # Exportar/importar JSON
     ├── components/
+    │   ├── global-search.tsx       # Modal de busca global (Cmd+K / Ctrl+K)
+    │   ├── error-boundary.tsx      # React ErrorBoundary wrapper
     │   ├── sidebar.tsx             # Navegação lateral (mobile-friendly) + badge de contagem
     │   ├── theme-toggle.tsx        # Botão light/dark
-    │   └── ui/                     # Primitivos de UI (construídos manualmente sobre Radix)
+    │   └── ui/                     # Primitivos de UI (construídos sobre Radix)
     │       ├── badge.tsx
     │       ├── button.tsx
     │       ├── card.tsx
@@ -108,6 +115,7 @@ shopping-list/
     │       ├── dialog.tsx
     │       ├── dropdown-menu.tsx       # DropdownMenu (@radix-ui/react-dropdown-menu)
     │       ├── input.tsx
+    │       ├── item-name-input.tsx     # Input com autocomplete de produtos (useItemSuggestions)
     │       ├── label.tsx
     │       ├── progress.tsx
     │       ├── select.tsx
@@ -116,27 +124,49 @@ shopping-list/
     │       ├── toast.tsx
     │       └── toaster.tsx             # Renderiza toasts ativos (montado em dashboard/layout.tsx)
     ├── store/
-    │   └── use-app-store.ts        # Zustand store com persist → localStorage
+    │   ├── use-app-store.ts        # Monta todos os slices + importData + persist config
+    │   ├── store-types.ts          # AppStore, DataSlice, ImportDataInput
+    │   ├── helpers.ts              # genId(), now(), upsertProductPrice(), MAX_PRICE_HISTORY
+    │   └── slices/
+    │       ├── lists-slice.ts      # lists, history + ações de lista
+    │       ├── items-slice.ts      # items + ações de item
+    │       ├── prices-slice.ts     # priceHistory, productPrices + ações de preço
+    │       ├── categories-slice.ts # categories + ações de categoria
+    │       └── stores-slice.ts     # stores + ações de loja
     ├── hooks/
     │   ├── use-mounted.ts          # Retorna true só após mount no client
-    │   ├── use-statistics.ts       # Lógica e cálculos de estatísticas de compras
-    │   └── use-toast.ts            # Mini-store de toasts; chamar toast(msg, variant) de qualquer lugar
+    │   ├── use-toast.ts            # Mini-store de toasts; chamar toast(msg, variant) de qualquer lugar
+    │   ├── use-global-search.ts    # Mini-store Zustand para abrir/fechar o modal de busca global
+    │   ├── use-item-suggestions.ts # Autocomplete: sugestões a partir de productPrices + items
+    │   ├── use-list-filters.ts     # Filtragem + ordenação dos itens no detalhe da lista
+    │   └── use-statistics.ts       # Cálculos e agregações de estatísticas de compras
     ├── types/
-    │   └── index.ts                # Tipos compartilhados: List, Item, Category, PurchaseHistory
+    │   └── index.ts                # Tipos compartilhados: List, Item, Category, Store, etc.
     └── lib/
-        ├── utils.ts                # cn(), formatCurrency(), parseCurrencyToCents()
+        ├── utils.ts                # cn(), formatCurrency(), parseCurrencyToCents(), calcEstimated(), calcActual()
         ├── units.ts                # Unit, UNITS, normalizeUnit(), unitAbbr()
         ├── categories.ts           # DEFAULT_CATEGORIES (IDs estáveis)
-        └── templates.ts            # TEMPLATES: listas pré-configuradas com itens
+        ├── stores.ts               # DEFAULT_STORES (13 lojas padrão)
+        ├── templates.ts            # TEMPLATES: 4 listas pré-configuradas com itens
+        └── price-alert.ts          # getPriceAlert() — compara preço do item vs outras lojas
 ```
 
 ---
 
-## Store Zustand (`use-app-store.ts`)
+## Store Zustand — arquitetura de slices
+
+O store é dividido em slices montados em `use-app-store.ts`. Cada arquivo de slice exporta um factory `create*Slice` e sua interface de tipo. O tipo combinado é `AppStore` de `store/store-types.ts`.
 
 Chave localStorage: `"listafacil-storage"` · Versão atual: `5`
 
-**Estado:**
+### Helpers (`store/helpers.ts`)
+
+- `genId()` — `crypto.randomUUID()` com fallback `Math.random`
+- `now()` — string ISO do timestamp atual
+- `upsertProductPrice(current, name, storeId, price, t)` — encontra entrada por `productKey + storeId`, atualiza in-place ou adiciona
+- `MAX_PRICE_HISTORY = 500` — cap do array `priceHistory`
+
+### Estado
 
 ```ts
 lists: List[]
@@ -144,39 +174,39 @@ items: Item[]
 categories: Category[]
 history: PurchaseHistory[]
 stores: Store[]
-priceHistory: PriceRecord[]
-productPrices: ProductPrice[]
+priceHistory: PriceRecord[]      // log histórico; limitado a 500 entradas
+productPrices: ProductPrice[]    // tabela atual (upsert); uma entrada por produto+loja
 ```
 
-**Actions:**
+### Actions
 
-| Action                                        | Descrição                                                         |
-| --------------------------------------------- | ----------------------------------------------------------------- |
-| `addList({ name, description?, budget? })`    | Cria lista, retorna `id`                                          |
-| `updateList(id, data)`                        | Atualiza campos parciais de uma lista                             |
-| `deleteList(id)`                              | Remove lista + itens associados + histórico                       |
-| `completeList(id)`                            | Cria `PurchaseHistory` snapshot e marca `isCompleted: true`       |
-| `duplicateList(id)`                           | Copia lista + itens (`isPurchased: false`), retorna novo `id`     |
-| `addItem({ listId, name, ... })`              | Adiciona item; retorna `false` se já existir item com o mesmo nome na lista |
-| `updateItem(id, data)`                        | Atualiza item; atualiza globalmente o nome no `priceHistory`; retorna `false` se duplicado |
-| `deleteItem(id)`                              | Remove item                                                       |
-| `reorderItems(listId, orderedIds)`            | Atualiza `order` de todos os itens conforme novo array de IDs     |
-| `addCategory({ name, icon?, color? })`        | Cria categoria personalizada                                      |
-| `deleteCategory(id)`                          | Remove categoria + limpa `categoryId` nos itens que a referenciavam |
-| `addStore({ name, icon?, color? })`           | Cria loja personalizada                                           |
-| `deleteStore(id)`                             | Remove loja, limpa `storeId` nos itens e remove seus `productPrices` |
-| `updateProductPrice(key, storeId, price)`     | Faz upsert global de preço num produto sem alterar os itens         |
-| `addProductPrice(key, name, storeId, price)`  | Adiciona manualmente um novo par de loja e preço a um produto       |
-| `removeProductPrice(key, storeId)`            | Remove o registro de preço de uma loja para um produto              |
-| `importData({ ... })`                         | Substitui todo o estado (fluxo de restore)                  |
+| Action | Descrição |
+| --- | --- |
+| `addList({ name, description?, budget? })` | Cria lista, retorna `id` |
+| `updateList(id, data)` | Atualiza campos parciais de uma lista |
+| `deleteList(id)` | Remove lista + itens + histórico associados |
+| `completeList(id)` | Cria `PurchaseHistory` snapshot e marca `isCompleted: true` |
+| `duplicateList(id)` | Copia lista + itens (`isPurchased: false`), retorna novo `id` |
+| `addItem({ listId, name, ... })` | Adiciona item; retorna `false` se duplicado na lista; faz upsert em `productPrices` |
+| `updateItem(id, data)` | Atualiza item; propaga renomeação para `priceHistory` e `productPrices`; retorna `false` se duplicado |
+| `deleteItem(id)` | Remove item |
+| `reorderItems(listId, orderedIds)` | Atualiza `order` de todos os itens conforme novo array de IDs |
+| `addCategory({ name, icon?, color? })` | Cria categoria personalizada |
+| `deleteCategory(id)` | Remove categoria + limpa `categoryId` nos itens que a referenciavam |
+| `addStore({ name, icon?, color? })` | Cria loja personalizada |
+| `deleteStore(id)` | Remove loja, limpa `storeId` nos itens e remove seus `productPrices` |
+| `updateProductPrice(key, storeId, price)` | Faz upsert global de preço sem alterar itens |
+| `addProductPrice(key, name, storeId, price)` | Adiciona manualmente par loja+preço a um produto |
+| `removeProductPrice(key, storeId)` | Remove registro de preço de uma loja para um produto |
+| `importData({ ... })` | Substitui todo o estado (fluxo de restore) |
 
-**Migração:**
+### Migração
 
 - v0 → v1: renomeia "Mercado" → "Mercearia" (mantendo `cat-mercado`), insere `cat-congelados` e `cat-utilidades`
 - v1 → v2: atribui `order` sequencial a itens sem o campo (por lista, preservando posição no array)
 - v2 → v3: inicializa `stores` com lojas padrão e cria array vazio para `priceHistory`
-- v3 → v4: insere qualquer nova loja padrão que possa estar faltando no estado existente
-- v4 → v5: inicializa array vazio de `productPrices` para a base global do comparador
+- v3 → v4: insere qualquer nova loja padrão que possa estar faltando
+- v4 → v5: semeia `productPrices` a partir de `priceHistory` (último preço por par produto+loja)
 
 Para mudanças futuras: incrementar `version` e adicionar bloco `fromVersion < N` em `migrate`.
 
@@ -215,6 +245,31 @@ interface Item {
   updatedAt: string
 }
 
+interface Store {
+  id: string
+  name: string
+  color?: string
+  icon?: string
+  isDefault: boolean
+}
+
+interface PriceRecord {
+  id: string
+  productName: string
+  productKey: string    // toLowerCase().trim() — usado como chave de lookup
+  storeId: string
+  price: number         // centavos
+  recordedAt: string
+}
+
+interface ProductPrice {
+  productKey: string    // normalized
+  productName: string   // último nome usado para exibição
+  storeId: string
+  price: number         // centavos
+  updatedAt: string
+}
+
 interface PurchaseHistory {
   id: string
   listId: string
@@ -222,7 +277,7 @@ interface PurchaseHistory {
   totalEstimated: number  // centavos
   totalActual: number     // centavos
   itemCount: number
-  itemsSummary: (ItemSummary & { storeId?: string })[]
+  itemsSummary: ItemSummary[]
   completedAt: string
 }
 ```
@@ -240,13 +295,13 @@ dashboard/listas/page.tsx          ← wrapper simples
 
 Páginas com rota dinâmica (`[id]`) recebem o ID via `useParams()` e passam para o client component.
 
-Componentes complexos (como o detalhe da lista) têm sua UI fragmentada em subcomponentes locais dentro de uma pasta `components/` específica da rota. Isso mantém o arquivo principal limpo e focado no fluxo geral de dados.
+Componentes complexos têm sua UI fragmentada em subcomponentes locais dentro de `components/` específica da rota. Isso mantém o arquivo principal focado no fluxo geral de dados.
 
 ---
 
 ## Guard de hidratação e Loaders
 
-Todo componente que lê do store usa `useMounted()`. Para evitar telas em branco ou repulsa visual durante a hidratação (SSR vs Client mismatch), usamos uma estrutura de UI "fantasma" (`<Skeleton>`) no lugar de retornar `null`.
+Todo componente que lê do store usa `useMounted()`. Para evitar telas em branco durante a hidratação, usamos `<Skeleton>` no lugar de retornar `null`:
 
 ```tsx
 const mounted = useMounted()
@@ -254,7 +309,7 @@ const mounted = useMounted()
 if (!mounted) return (
   <div className="space-y-6">
     <Skeleton className="h-8 w-36" />
-    {/* ... layout que imita a UI final ... */}
+    {/* layout que imita a UI final */}
   </div>
 )
 ```
@@ -265,14 +320,88 @@ Todos os hooks (`useState`, `useMemo`, `useSensors`, etc.) devem ser declarados 
 
 ## Zustand Selectors e Performance
 
-Para evitar re-renders desnecessários quando componentes recuperam arrays ou objetos derivados do store (como um `.filter()` direto no seletor), o projeto adota o `useShallow` fornecido pelo Zustand:
+Para evitar re-renders desnecessários ao derivar arrays do store, use `useShallow`:
 
 ```tsx
 import { useShallow } from 'zustand/react/shallow'
 
-// Correto: O componente só re-renderiza se os itens filtrados de fato mudarem (shallow equal)
+// O componente só re-renderiza se os itens filtrados de fato mudarem (shallow equal)
 const listItems = useAppStore(useShallow((s) => s.items.filter((i) => i.listId === listId)))
 ```
+
+---
+
+## Busca global (`components/global-search.tsx`)
+
+Modal ativado por `Cmd+K` / `Ctrl+K`. Estado gerenciado por `useGlobalSearch` (`hooks/use-global-search.ts`), um mini-store Zustand com `{ isOpen, open, close }`. Montado em `dashboard/layout.tsx`.
+
+Busca itens em todas as listas ativas pelo nome; resultados agrupados por lista. Clicar em um resultado ou no nome da lista navega para `/dashboard/listas/[id]`.
+
+---
+
+## Autocomplete de nome de item
+
+`<ItemNameInput>` (`components/ui/item-name-input.tsx`) — input com dropdown de sugestões navegável por teclado. Props: `value`, `onChange`, `onSelect(suggestion)`, `suggestions`, `onEnter`, `autoFocus`.
+
+`useItemSuggestions(query)` (`hooks/use-item-suggestions.ts`) — retorna até 6 `ItemSuggestion` ordenadas por prefixo primeiro. Semeia de `productPrices` (preço mais barato por produto) e enriquece com `categoryId` / `unit` dos `items`. Matches de prefixo aparecem antes de matches intermediários.
+
+```ts
+interface ItemSuggestion {
+  productKey: string
+  displayName: string
+  categoryId?: string
+  unit?: Unit
+  storeId?: string
+  price?: number  // centavos — melhor preço conhecido
+}
+```
+
+---
+
+## Filtros e ordenação de itens (`hooks/use-list-filters.ts`)
+
+`useListFilters({ items, categories, stores, search, filterCategory, filterStatus, sortBy })` encapsula toda a lógica de filtragem e ordenação da página de detalhe de lista. Retorna `{ filtered, storeGroups }`.
+
+**Modos de ordenação** (`SortMode`): `'priority'` | `'name'` | `'category'` | `'store'` | `'manual'`
+
+Em todos os modos: itens comprados sempre ficam depois dos pendentes.
+
+Quando `sortBy === 'store'`, `storeGroups` é `[storeId | undefined, Item[]][]` — usado para renderizar itens agrupados por loja. Grupos sem loja (`undefined`) ficam por último.
+
+---
+
+## Estatísticas (`hooks/use-statistics.ts`)
+
+`useStatistics(period)` computa dados agregados de compra a partir de `history`. Retorna:
+
+- `totalSpent`, `avgPerList`, `listsCompleted`
+- `categoryStats: { name, total }[]` — top 8 categorias por gasto
+- `topItems: { name, count, category? }[]` — top 10 itens por quantidade
+- `suggestions` — top 5 de `topItems`
+- `monthlyData: { month, total }[]` — últimos 6 meses
+- `maxCategory`, `maxMonthly` — para normalizar barras de progresso
+- `hasData`, `activeLists`, `filteredHistory`
+
+**Opções de período** (`Period`): `'last-month'` | `'last-3-months'` | `'last-6-months'` | `'this-year'` | `'all'`
+
+---
+
+## Alerta de preço (`lib/price-alert.ts`)
+
+```ts
+getPriceAlert(name, priceCents, currentStoreId, productPrices, stores): PriceAlert | null
+```
+
+Compara `priceCents` contra os preços de outras lojas para o mesmo produto. Retorna `null` se não houver dados suficientes para comparação (produto em menos de 2 lojas).
+
+```ts
+type PriceAlert =
+  | { status: 'best' }
+  | { status: 'tie'; tiedStoreNames: string[] }
+  | { status: 'above'; betterStoreNames: string[]; savings: number; bestPrice: number }
+```
+
+Usado em `item-card.tsx` para exibir badges (verde = melhor preço, outline = empate, âmbar = há loja mais barata).
 
 ---
 
@@ -283,12 +412,10 @@ const listItems = useAppStore(useShallow((s) => s.items.filter((i) => i.listId =
 Componentes referenciam variáveis CSS diretamente:
 
 ```tsx
-className = 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]'
+className="bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]"
 ```
 
 **Dark mode:** `next-themes` com `attribute="class"`. O `<html>` precisa de `suppressHydrationWarning`.
-
-**Viewport/themeColor:** exportar como `viewport` (não `metadata`) em `layout.tsx`.
 
 ---
 
@@ -299,6 +426,7 @@ Todos os preços são **inteiros em centavos** no store. `R$ 9,99 → 999`.
 - Store actions aceitam reais (float) e convertem internamente com `Math.round(value * 100)`
 - `formatCurrency(cents)` em `src/lib/utils.ts` formata para exibição
 - `<CurrencyInput>` emite centavos; na chamada ao store divida por 100: `estimatedPrice: price / 100`
+- `calcEstimated(items)` e `calcActual(items)` em `lib/utils.ts` somam preços dos itens
 
 ---
 
@@ -308,7 +436,6 @@ Campo `unit` do item usa o tipo `Unit = 'UN' | 'KG' | 'G' | 'L' | 'ML' | 'CX' | 
 
 - `normalizeUnit(raw)` — converte valores legados (texto livre) para o código tipado
 - `unitAbbr(unit)` — retorna a abreviação de exibição (`'kg'`, `'L'`, etc.)
-- Exibição: `normalizeUnit(item.unit) ? unitAbbr(normalizeUnit(item.unit)!) : 'x'`
 
 ---
 
@@ -320,21 +447,20 @@ Campo `unit` do item usa o tipo `Unit = 'UN' | 'KG' | 'G' | 'L' | 'ML' | 'CX' | 
 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity
 ```
 
-Mobile (`< md`): sempre visível, área de toque `h-10 w-10` (40 px).  
-Desktop (`≥ md`): aparece no hover, tamanho padrão do ícone.  
-Sempre incluir `aria-label` em botões com apenas ícone.
+Mobile (`< md`): sempre visível, área de toque `h-10 w-10` (40 px).
+Desktop (`≥ md`): aparece no hover. Sempre incluir `aria-label` em botões com apenas ícone.
 
 ---
 
 ## Header do detalhe da lista
 
-No **mobile**, ações secundárias (Editar lista, Duplicar, Compartilhar) ficam em `<DropdownMenu>` (botão ⋯) para não estourar o header. Ações primárias (Modo compras, Concluir) permanecem inline. No **desktop** (`md+`), todos os botões ficam inline. Usar `<DropdownMenu>` de `@/components/ui/dropdown-menu` para novos menus overflow.
+No **mobile**, ações secundárias (Editar lista, Duplicar, Compartilhar) ficam em `<DropdownMenu>` (botão ⋯). Ações primárias (Modo compras, Concluir) permanecem inline. No **desktop** (`md+`), todos os botões ficam inline. Usar `<DropdownMenu>` de `@/components/ui/dropdown-menu` para novos menus overflow.
 
 ---
 
 ## Toasts
 
-Chamar `toast(message, variant?)` de `@/hooks/use-toast` em qualquer parte da árvore de componentes. Variantes: `'default'` | `'success'` | `'destructive'`. Auto-dismiss em 3 s. `<Toaster>` está montado em `dashboard/layout.tsx`.
+Chamar `toast(message, variant?)` de `@/hooks/use-toast` de qualquer parte da árvore. Variantes: `'default'` | `'success'` | `'destructive'`. Auto-dismiss em 3 s. `<Toaster>` está montado em `dashboard/layout.tsx`.
 
 ---
 
@@ -346,13 +472,41 @@ Usar `<ConfirmDialog>` de `@/components/ui/confirm-dialog` ao invés de `window.
 
 ## Ordenação manual (drag & drop)
 
-`Item.order` é a posição manual dentro de uma lista. Selecionar "Manual" no sort dropdown exibe alças de arrasto (⠿). Usa `@dnd-kit/core` + `@dnd-kit/sortable`. `PointerSensor` com `activationConstraint: { distance: 8 }` evita conflito drag/scroll no mobile. Alça usa `touch-none` e área de toque `h-10 w-10` no mobile. No modo manual: pendentes sempre antes de comprados; `order` determina posição dentro de cada grupo.
+`Item.order` é a posição manual dentro de uma lista. Selecionar "Manual" no sort dropdown exibe alças de arrasto (⠿). Usa `@dnd-kit/core` + `@dnd-kit/sortable`. `PointerSensor` com `activationConstraint: { distance: 8 }` evita conflito drag/scroll no mobile. No modo manual: pendentes sempre antes de comprados; `order` determina posição dentro de cada grupo.
 
 ---
 
 ## Compartilhar lista
 
-`shareList()` em `list-detail-client.tsx` gera texto formatado (`✓`/`□` por item com qtd, unidade e preço total). Usa `navigator.share` (Web Share API) quando disponível — toast de sucesso após share. Fallback: `navigator.clipboard.writeText` com toast "copiado". `AbortError` (cancelamento pelo usuário) é silenciado.
+`shareList()` em `list-detail-client.tsx` gera texto formatado (`✓`/`□` por item com qtd, unidade e preço total). Usa `navigator.share` quando disponível. Fallback: `navigator.clipboard.writeText`. `AbortError` é silenciado.
+
+---
+
+## Guard de armazenamento cheio
+
+O `setItem` do storage Zustand captura `DOMException` com `name === 'QuotaExceededError'` e exibe toast destrutivo: *"Armazenamento cheio. Exporte um backup e limpe o histórico."*
+
+---
+
+## Lojas padrão (`lib/stores.ts`)
+
+13 lojas com IDs estáveis. Lojas padrão não podem ser excluídas pela UI.
+
+| ID | Nome |
+|---|---|
+| `store-assai` | Assaí |
+| `store-atacadao` | Atacadão |
+| `store-guanabara` | Guanabara |
+| `store-mundial` | Mundial |
+| `store-prezunic` | Prezunic |
+| `store-carrefour` | Carrefour |
+| `store-ml` | Mercado Livre |
+| `store-amazon` | Amazon |
+| `store-shopee` | Shopee |
+| `store-summer` | Summer Supermercados |
+| `store-rede-economia` | Rede Economia |
+| `store-riosul` | Rio Sul Supermercado |
+| `store-supermarket` | Super Market Supermercados |
 
 ---
 
@@ -379,11 +533,25 @@ Usar `<ConfirmDialog>` de `@/components/ui/confirm-dialog` ao invés de `window.
 
 ---
 
+## Templates (`lib/templates.ts`)
+
+4 templates pré-configurados com itens (nome, qty, unidade, categoryId, prioridade):
+
+- **mercado-basico** — 28 itens essenciais do dia a dia
+- **churrasco** — 12 itens para churrasco
+- **faxina** — 9 produtos de limpeza doméstica
+- **festa** — 7 itens para festa
+
+Usados no fluxo de criação de nova lista para pré-popular os itens.
+
+---
+
 ## Decisões de design notáveis
 
-- **Frontend-only:** sem backend elimina necessidade de PostgreSQL, Docker, variáveis de ambiente e setup local complexo.
-- **Zustand persist:** serialização/desserialização automática via `createJSONStorage(() => localStorage)`.
-- **IDs estáveis em categorias padrão:** evitam duplicação ao reinicializar o store. `cat-mercado` mantém o ID mesmo após ser renomeado para "Mercearia".
-- **PurchaseHistory como snapshot imutável:** ao concluir lista, `itemsSummary` preserva nome, preços e categoria de cada item.
+- **Frontend-only:** sem backend elimina PostgreSQL, Docker, variáveis de ambiente e setup local complexo.
+- **Zustand + slices:** store decomposto em 5 slices para manutenibilidade; o tipo `AppStore` é a interseção de todos.
+- **IDs estáveis em categorias e lojas padrão:** evitam duplicação ao reinicializar o store.
+- **`priceHistory` vs `productPrices`:** `priceHistory` é log imutável (limitado a 500); `productPrices` é a tabela upsert atual para lookups rápidos de melhor preço.
+- **`PurchaseHistory` como snapshot imutável:** ao concluir lista, `itemsSummary` preserva nome, preços e categoria de cada item no momento da conclusão.
 - **`order` opcional:** itens antigos sem o campo são tratados como `Infinity` no sort manual e recebem valores sequenciais via migração v2.
 - **Sem autenticação:** app single-user, dados locais por definição.

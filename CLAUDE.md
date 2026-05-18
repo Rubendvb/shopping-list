@@ -16,6 +16,7 @@ See `prompt.md` for the full feature spec (in Portuguese).
 | Styling             | Tailwind CSS v4 with CSS custom properties       |
 | State / Persistence | Zustand v5 + `persist` middleware → localStorage |
 | Theme               | next-themes (dark mode)                          |
+| PWA                 | Web App Manifest (`app/manifest.ts`, `app/icon.tsx`) |
 
 ## Development Commands
 
@@ -36,28 +37,57 @@ src/
     dashboard/        # All pages — all Client Components
       page.tsx        # Home: summary stats + recent active lists
       listas/         # Lists page + [id] detail page
-      precos/         # Price comparison page
+        [id]/
+          components/ # add-item-form, budget-card, edit-item-dialog,
+                      # edit-list-dialog, item-card, price-alert-banner,
+                      # suggestion-hint
+          list-detail-client.tsx
+      precos/         # Price comparison page (centralized product prices)
+      lojas/          # Stores management (add/delete custom stores)
       estatisticas/   # Statistics page
       historico/      # Purchase history page
       categorias/     # Categories management
       configuracoes/  # Backup/restore (export/import JSON)
   components/
-    ui/               # Primitive components (button, card, dialog, etc.)
-      currency-input.tsx   # Masked R$ input — value/onChange in cents (integer)
-      confirm-dialog.tsx   # Reusable AlertDialog wrapper (replaces window.confirm)
-      dropdown-menu.tsx    # DropdownMenu wrapper (@radix-ui/react-dropdown-menu)
-      toaster.tsx          # Renders active toasts (mounted in dashboard/layout.tsx)
+    ui/               # Primitive components
+      currency-input.tsx    # Masked R$ input — value/onChange in cents (integer)
+      confirm-dialog.tsx    # Reusable AlertDialog wrapper (replaces window.confirm)
+      dropdown-menu.tsx     # DropdownMenu wrapper (@radix-ui/react-dropdown-menu)
+      item-name-input.tsx   # Autocomplete input using useItemSuggestions
+      toaster.tsx           # Renders active toasts (mounted in dashboard/layout.tsx)
+      toast.tsx             # Toast primitive component
+      badge.tsx             # Badge primitive
+      tabs.tsx              # Tabs primitive
+      progress.tsx          # Progress bar primitive
+      skeleton.tsx          # Skeleton loading primitive
+    global-search.tsx # Cmd+K / Ctrl+K search modal (across all active lists)
+    error-boundary.tsx# React error boundary wrapper
     sidebar.tsx       # Navigation sidebar with mobile hamburger
     theme-toggle.tsx  # Dark/light mode toggle
   store/
-    use-app-store.ts  # Zustand store — lists, items, categories, history
+    use-app-store.ts  # Zustand store — assembles all slices + importData
+    store-types.ts    # AppStore, DataSlice, ImportDataInput types
+    helpers.ts        # genId(), now(), upsertProductPrice(), MAX_PRICE_HISTORY
+    slices/
+      lists-slice.ts      # lists, history state + list actions
+      items-slice.ts      # items state + item actions
+      prices-slice.ts     # priceHistory, productPrices state + price actions
+      categories-slice.ts # categories state + category actions
+      stores-slice.ts     # stores state + store actions
   lib/
-    utils.ts          # cn(), formatCurrency(), parseCurrencyToCents()
+    utils.ts          # cn(), formatCurrency(), parseCurrencyToCents(), calcEstimated(), calcActual()
     categories.ts     # DEFAULT_CATEGORIES (stable string IDs)
+    stores.ts         # DEFAULT_STORES
     units.ts          # Unit type, UNITS list, normalizeUnit(), unitAbbr()
+    templates.ts      # TEMPLATES — 4 pre-built list templates
+    price-alert.ts    # getPriceAlert() — compares item price vs other stores
   hooks/
-    use-mounted.ts    # Returns true only after client mount
-    use-toast.ts      # Zustand mini-store; call toast(msg, variant) from anywhere
+    use-mounted.ts         # Returns true only after client mount
+    use-toast.ts           # Zustand mini-store; call toast(msg, variant) from anywhere
+    use-global-search.ts   # Zustand mini-store for global search modal open/close
+    use-item-suggestions.ts# Autocomplete suggestions from productPrices + items history
+    use-list-filters.ts    # Filtering + sorting logic for the list detail page
+    use-statistics.ts      # Statistics calculations with period filtering
   types/
     index.ts          # Shared TypeScript types
 ```
@@ -72,13 +102,21 @@ Every page under `dashboard/` is `"use client"`. Pages read directly from `useAp
 
 All pages call `useMounted()` and return `null` before mount. This prevents localStorage data from flashing on the server render. Never render store data without checking `mounted` first.
 
-### Zustand store (`use-app-store.ts`)
+### Zustand store — slice architecture
 
-Single store with `persist` middleware writing to localStorage key `"listafacil-storage"`. SSR-safe: storage returns no-ops when `typeof window === "undefined"`.
+The store is split into slices assembled in `use-app-store.ts`. Each slice file exports a `create*Slice` factory and its slice interface type. The combined type is `AppStore` from `store/store-types.ts`.
 
 State: `lists`, `items`, `categories`, `history`, `stores`, `priceHistory`, `productPrices`
-Actions: `addList`, `updateList`, `deleteList`, `completeList`, `duplicateList`, `addItem`, `updateItem`, `deleteItem`, `reorderItems`, `addCategory`, `deleteCategory`, `addStore`, `deleteStore`, `updateProductPrice`, `addProductPrice`, `removeProductPrice`, `importData`
 
+Actions:
+- **Lists**: `addList`, `updateList`, `deleteList`, `completeList`, `duplicateList`
+- **Items**: `addItem`, `updateItem`, `deleteItem`, `reorderItems`
+- **Prices**: `updateProductPrice`, `addProductPrice`, `removeProductPrice`
+- **Categories**: `addCategory`, `deleteCategory`
+- **Stores**: `addStore`, `deleteStore`
+- **Data**: `importData`
+
+Key action semantics:
 - `completeList(id)` builds a `PurchaseHistory` snapshot from current items and marks the list as completed.
 - `duplicateList(id)` copies the list and all its items (with `isPurchased: false`), returns the new list ID.
 - `deleteCategory(id)` also clears `categoryId` on all items that referenced the deleted category.
@@ -90,9 +128,16 @@ Actions: `addList`, `updateList`, `deleteList`, `completeList`, `duplicateList`,
 - `addItem` auto-assigns `order = max(existing orders) + 1` so new items always land at the bottom in manual sort. Returns `false` if an item with the exact same name already exists in the list. It also upserts the price into `productPrices`.
 - `updateItem` returns `false` if the new name duplicates an existing item. It automatically syncs the product name in `priceHistory` and `productPrices` for global name corrections, and upserts the new price.
 
+### Store helpers (`store/helpers.ts`)
+
+- `genId()` — crypto.randomUUID() with Math.random fallback
+- `now()` — ISO timestamp string
+- `upsertProductPrice(current, name, storeId, price, t)` — upserts a `ProductPrice` entry by `productKey + storeId`
+- `MAX_PRICE_HISTORY = 500` — cap for `priceHistory` array
+
 ### Money
 
-All prices stored as **integers (cents)** in the store. Use `formatCurrency(cents)` to display. Store actions accept reais (floats) and multiply by 100 internally.
+All prices stored as **integers (cents)** in the store. Use `formatCurrency(cents)` to display. Store actions accept reais (floats) and multiply by 100 internally. `calcEstimated()` and `calcActual()` in `lib/utils.ts` sum item prices.
 
 ### Unit field
 
@@ -109,6 +154,39 @@ Call `toast(message, variant?)` from `@/hooks/use-toast` anywhere in the compone
 ### Confirmation dialogs
 
 Use `<ConfirmDialog>` from `@/components/ui/confirm-dialog` instead of `window.confirm()`. Props: `open`, `onOpenChange`, `title`, `description`, `confirmLabel`, `cancelLabel`, `variant` (`'default'` | `'destructive'`), `onConfirm`.
+
+### Global Search
+
+`<GlobalSearch>` from `components/global-search.tsx` is a modal (mounted in `dashboard/layout.tsx`) that searches items across all active lists. Triggered by `Cmd+K` / `Ctrl+K`. State managed by `useGlobalSearch` (Zustand mini-store in `hooks/use-global-search.ts`). Results are grouped by list; clicking navigates to the list detail page.
+
+### Item name autocomplete
+
+`<ItemNameInput>` from `components/ui/item-name-input.tsx` wraps a text input with a keyboard-navigable dropdown powered by `useItemSuggestions(query)`. Suggestions are seeded from `productPrices` (showing best known price) and enriched with category/unit from `items`. Up to 6 suggestions, prefix matches first. Used in the add-item form and edit-item dialog.
+
+### List filters and sorting (`use-list-filters.ts`)
+
+`useListFilters({ items, categories, stores, search, filterCategory, filterStatus, sortBy })` returns `{ filtered, storeGroups }`.
+
+Sort modes (`SortMode`): `'priority'` | `'name'` | `'category'` | `'store'` | `'manual'`
+
+When `sortBy === 'store'`, `storeGroups` is a `[storeId | undefined, Item[]][]` array for rendering items grouped by store. In all modes, purchased items always sort after pending.
+
+### Statistics (`use-statistics.ts`)
+
+`useStatistics(period)` computes aggregated purchase data from `history`. Returns `totalSpent`, `avgPerList`, `listsCompleted`, `categoryStats`, `topItems`, `suggestions`, `monthlyData`, `maxMonthly`, `hasData`. Period options: `'last-month'` | `'last-3-months'` | `'last-6-months'` | `'this-year'` | `'all'`.
+
+### List templates (`lib/templates.ts`)
+
+`TEMPLATES` is an array of 4 pre-built templates: `mercado-basico`, `churrasco`, `faxina`, `festa`. Each has `id`, `name`, `description`, and `items: TemplateItem[]` (name, quantity, unit, categoryId, priority). Used on the new-list flow to pre-populate items.
+
+### Price alert (`lib/price-alert.ts`)
+
+`getPriceAlert(name, priceCents, currentStoreId, productPrices, stores)` compares an item's price against other stores. Returns `PriceAlert | null`:
+- `{ status: 'best' }` — cheapest store
+- `{ status: 'tie', tiedStoreNames }` — tied with others at the same price
+- `{ status: 'above', betterStoreNames, savings, bestPrice }` — a cheaper store exists
+
+Returns `null` when there's no comparison data (fewer than 2 stores with prices for that product).
 
 ### Shopping mode
 
@@ -138,15 +216,23 @@ Item action buttons (edit, delete) use `opacity-100 md:opacity-0 md:group-hover:
 
 Note: `cat-mercado` ID is kept for backward compatibility — it was renamed from "Mercado" to "Mercearia" in v1.
 
+### Default stores (`lib/stores.ts`)
+
+`DEFAULT_STORES` contains 13 pre-configured stores with stable IDs: `store-assai`, `store-atacadao`, `store-guanabara`, `store-mundial`, `store-prezunic`, `store-carrefour`, `store-ml`, `store-amazon`, `store-shopee`, `store-summer`, `store-rede-economia`, `store-riosul`, `store-supermarket`. The `/dashboard/lojas` page allows adding/deleting custom stores (default stores cannot be deleted).
+
 ### Price Comparator & Stores
 
 The app includes a globally decoupled price comparator that tracks item prices across different stores.
-- Store state: `stores` contains default and custom stores. `productPrices` tracks `{ productKey, productName, storeId, price, updatedAt }`. `priceHistory` serves as a historical log.
+- Store state: `stores` contains default and custom stores. `productPrices` tracks `{ productKey, productName, storeId, price, updatedAt }`. `priceHistory` serves as a historical log (capped at `MAX_PRICE_HISTORY = 500`).
 - Duplicate validation: `addItem` / `updateItem` strictly prevent adding items with the exact same name in a single list.
-- Price badges: In `list-detail-client.tsx`, items display badges: green for "Best price", outline for "Tie", and amber ("↓ Loja · -R$ X,XX") showing where to save and how much.
+- Price badges: In `list-detail-client.tsx`, items display badges via `getPriceAlert()`: green for "Best price", outline for "Tie", and amber ("↓ Loja · -R$ X,XX") showing where to save and how much.
 - Suggestions: When adding an item, a `<SuggestionHint>` appears with the minimum and average prices (if different), allowing 1-click apply of store and price.
 - Ties handling: If multiple stores share the lowest price, the badge will list all of them joined by comma.
 - Centralized View (`/dashboard/precos`): Displays all product prices grouped by `productKey`. Shows "Best price" badges, supports searching, adding new store prices (`addProductPrice`), and removing them.
+
+### LocalStorage quota guard
+
+The store's `setItem` wrapper catches `DOMException` with name `QuotaExceededError` and fires a destructive toast: "Armazenamento cheio. Exporte um backup e limpe o histórico."
 
 ### Store versioning and migration
 
@@ -155,6 +241,6 @@ The store uses `version: 5` in the persist config. The `migrate` function runs a
 - v1 → v2: assigns sequential `order` values to items that lack the field.
 - v2 → v3: initializes `stores` with default stores and creates an empty array for `priceHistory`.
 - v3 → v4: inserts any new default stores that might be missing in the existing state.
-- v4 → v5: initializes an empty `productPrices` array for the global comparator.
+- v4 → v5: seeds `productPrices` from `priceHistory` (latest price per product+store pair).
 
 When adding future breaking changes, bump the version and extend `migrate` with a `fromVersion < N` block.
