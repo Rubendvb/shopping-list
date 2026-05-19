@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { ShoppingCart, TrendingUp, CheckCircle, Clock } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store/use-app-store'
 import { useMounted } from '@/hooks/use-mounted'
 import { formatCurrency, calcEstimated } from '@/lib/utils'
@@ -10,9 +11,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 export default function DashboardPage() {
   const mounted = useMounted()
-  const lists = useAppStore((s) => s.lists)
-  const items = useAppStore((s) => s.items)
-  const history = useAppStore((s) => s.history)
+  const lists = useAppStore(useShallow((s) => s.lists))
+  const items = useAppStore(useShallow((s) => s.items))
+  const history = useAppStore(useShallow((s) => s.history))
 
   if (!mounted) return (
     <div className="space-y-8">

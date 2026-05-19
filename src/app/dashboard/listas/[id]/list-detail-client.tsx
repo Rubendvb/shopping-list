@@ -1,5 +1,5 @@
 'use client'
-import { useState, useMemo, useRef, useLayoutEffect } from 'react'
+import { useState, useMemo, useRef, useLayoutEffect, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { notFound } from 'next/navigation'
@@ -113,11 +113,42 @@ export function ListDetailClient({ listId }: { listId: string }) {
     savedScrollRef.current = null
   })
 
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(() => {
+    if (typeof window === 'undefined') return ''
+    try {
+      const s = sessionStorage.getItem(`listafacil:list-filters:${listId}`)
+      return s ? (JSON.parse(s) as Record<string, string>).search ?? '' : ''
+    } catch { return '' }
+  })
   const searchInputRef = useRef<HTMLInputElement>(null)
-  const [filterCategory, setFilterCategory] = useState('all')
-  const [filterStatus, setFilterStatus] = useState<StatusFilter>('all')
-  const [sortBy, setSortBy] = useState<SortMode>('priority')
+  const [filterCategory, setFilterCategory] = useState(() => {
+    if (typeof window === 'undefined') return 'all'
+    try {
+      const s = sessionStorage.getItem(`listafacil:list-filters:${listId}`)
+      return s ? (JSON.parse(s) as Record<string, string>).filterCategory ?? 'all' : 'all'
+    } catch { return 'all' }
+  })
+  const [filterStatus, setFilterStatus] = useState<StatusFilter>(() => {
+    if (typeof window === 'undefined') return 'all'
+    try {
+      const s = sessionStorage.getItem(`listafacil:list-filters:${listId}`)
+      return s ? ((JSON.parse(s) as Record<string, string>).filterStatus ?? 'all') as StatusFilter : 'all'
+    } catch { return 'all' }
+  })
+  const [sortBy, setSortBy] = useState<SortMode>(() => {
+    if (typeof window === 'undefined') return 'priority'
+    try {
+      const s = sessionStorage.getItem(`listafacil:list-filters:${listId}`)
+      return s ? ((JSON.parse(s) as Record<string, string>).sortBy ?? 'priority') as SortMode : 'priority'
+    } catch { return 'priority' }
+  })
+
+  useEffect(() => {
+    sessionStorage.setItem(
+      `listafacil:list-filters:${listId}`,
+      JSON.stringify({ search, filterCategory, filterStatus, sortBy })
+    )
+  }, [search, filterCategory, filterStatus, sortBy, listId])
 
   // MC1 — lazy initializer reads sessionStorage on first client render; safe because the
   // component returns a skeleton until mounted, so no SSR/hydration mismatch occurs.

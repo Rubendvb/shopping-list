@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { BarChart3, Lightbulb, Plus, ShoppingCart, Calendar } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store/use-app-store'
 import { useMounted } from '@/hooks/use-mounted'
 import { toast } from '@/hooks/use-toast'
@@ -32,8 +33,8 @@ const monthNames: Record<string, string> = {
 
 export default function EstatisticasPage() {
   const mounted = useMounted()
-  const categories = useAppStore((s) => s.categories)
-  const lists = useAppStore((s) => s.lists)
+  const categories = useAppStore(useShallow((s) => s.categories))
+  const lists = useAppStore(useShallow((s) => s.lists))
   const addItem = useAppStore((s) => s.addItem)
 
   const [period, setPeriod] = useState<Period>('all')

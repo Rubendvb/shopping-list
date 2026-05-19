@@ -1,6 +1,6 @@
 'use client'
 import { useRef, useState } from 'react'
-import { Download, Upload, AlertTriangle } from 'lucide-react'
+import { Download, Upload, AlertTriangle, HardDrive } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -8,6 +8,7 @@ import { useAppStore } from '@/store/use-app-store'
 import { useMounted } from '@/hooks/use-mounted'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/hooks/use-toast'
+import { cn } from '@/lib/utils'
 
 interface BackupFile {
   lists: unknown[]
@@ -122,6 +123,15 @@ export default function ConfiguracoesPage() {
     toast('Dados importados com sucesso', 'success')
   }
 
+  const storageRaw = localStorage.getItem('listafacil-storage') ?? ''
+  const storageSizeBytes = new Blob([storageRaw]).size
+  const storageSizeKB = storageSizeBytes / 1024
+  const storageDisplay = storageSizeKB >= 1024
+    ? `${(storageSizeKB / 1024).toFixed(1)} MB`
+    : `${Math.round(storageSizeKB)} KB`
+  const storageHighAlert = storageSizeBytes > 4 * 1024 * 1024
+  const storageWarning = storageSizeBytes > 2 * 1024 * 1024
+
   const stats = [
     { label: 'Listas', value: lists.length },
     { label: 'Itens', value: items.length },
@@ -148,6 +158,37 @@ export default function ConfiguracoesPage() {
                 <p className="text-xs text-[var(--muted-foreground)] mt-0.5">{label}</p>
               </div>
             ))}
+          </div>
+
+          {/* Storage usage */}
+          <div className="rounded-lg border border-[var(--border)] p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <HardDrive className="h-4 w-4 text-[var(--muted-foreground)]" />
+                <span className="text-sm font-medium">Armazenamento usado</span>
+              </div>
+              <span className={cn(
+                'text-sm font-semibold',
+                storageHighAlert ? 'text-red-500' : storageWarning ? 'text-orange-500' : ''
+              )}>
+                {storageDisplay}
+              </span>
+            </div>
+            <div className="w-full bg-[var(--secondary)] rounded-full h-2 overflow-hidden">
+              <div
+                className={cn(
+                  'h-2 rounded-full transition-all',
+                  storageHighAlert ? 'bg-red-500' : storageWarning ? 'bg-orange-400' : 'bg-[var(--primary)]'
+                )}
+                style={{ width: `${Math.min((storageSizeBytes / (5 * 1024 * 1024)) * 100, 100)}%` }}
+              />
+            </div>
+            {storageHighAlert && (
+              <div className="flex items-start gap-2 text-xs text-red-600 dark:text-red-400">
+                <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                <p>Armazenamento alto. Exporte um backup e limpe o histórico para liberar espaço.</p>
+              </div>
+            )}
           </div>
 
           {/* Export */}

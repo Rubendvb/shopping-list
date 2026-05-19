@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { formatCurrency, cn } from '@/lib/utils'
 import { Card, CardContent } from '@/components/ui/card'
 import { History, TrendingUp, TrendingDown, ChevronDown, CheckCircle2, XCircle } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store/use-app-store'
 import { useMounted } from '@/hooks/use-mounted'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -48,7 +49,7 @@ function ItemRow({ item }: { item: ItemSummary }) {
 
 export default function HistoricoPage() {
   const mounted = useMounted()
-  const history = useAppStore((s) => s.history)
+  const history = useAppStore(useShallow((s) => s.history))
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
   if (!mounted) return (
