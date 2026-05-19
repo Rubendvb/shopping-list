@@ -1,6 +1,6 @@
 'use client'
 import { useState, useMemo, useRef } from 'react'
-import { Plus, Pencil, Trash2, TrendingDown, Search, X } from 'lucide-react'
+import { Plus, Pencil, Trash2, TrendingDown, Search, X, ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -21,8 +21,44 @@ import { useAppStore } from '@/store/use-app-store'
 import { useShallow } from 'zustand/react/shallow'
 import { useMounted } from '@/hooks/use-mounted'
 import { toast } from '@/hooks/use-toast'
-import { formatCurrency } from '@/lib/utils'
+import { formatCurrency, cn } from '@/lib/utils'
 import type { ProductPrice } from '@/types'
+
+function SparkLine({ values }: { values: number[] }) {
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  const range = max - min || 1
+  const W = 100
+  const H = 28
+  const pad = 3
+  const pts = values.map((v, i) => ({
+    x: (i / (values.length - 1)) * W,
+    y: H - pad - ((v - min) / range) * (H - pad * 2),
+  }))
+  const polyPoints = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
+  const last = pts[pts.length - 1]
+  const rising = values[values.length - 1] > values[0]
+  const strokeClass = rising ? 'stroke-red-400' : 'stroke-green-500'
+  const fillClass = rising ? 'fill-red-400' : 'fill-green-500'
+  return (
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      className="flex-1 h-7 min-w-0"
+      preserveAspectRatio="none"
+      aria-hidden
+    >
+      <polyline
+        points={polyPoints}
+        fill="none"
+        className={strokeClass}
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx={last.x.toFixed(1)} cy={last.y.toFixed(1)} r="2.5" className={fillClass} />
+    </svg>
+  )
+}
 
 interface PriceGroup {
   productKey: string
@@ -41,12 +77,14 @@ export function PricesClient() {
   const mounted = useMounted()
   const stores = useAppStore((s) => s.stores)
   const productPrices = useAppStore(useShallow((s) => s.productPrices))
+  const priceHistory = useAppStore(useShallow((s) => s.priceHistory))
   const updateProductPrice = useAppStore((s) => s.updateProductPrice)
   const addProductPrice = useAppStore((s) => s.addProductPrice)
   const removeProductPrice = useAppStore((s) => s.removeProductPrice)
 
   const [search, setSearch] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
+  const [expandedKey, setExpandedKey] = useState<string | null>(null)
 
   const [editTarget, setEditTarget] = useState<{
     productKey: string
@@ -256,7 +294,20 @@ export function PricesClient() {
                   <Card key={productKey}>
                     <CardContent className="p-3 space-y-2.5">
                       <div className="flex items-start justify-between gap-2 min-w-0">
-                        <p className="font-semibold text-sm leading-tight truncate min-w-0">{productName}</p>
+                        <button
+                          onClick={() => setExpandedKey(expandedKey === productKey ? null : productKey)}
+                          className="flex items-center gap-1 min-w-0 flex-1 text-left cursor-pointer group/title"
+                          aria-expanded={expandedKey === productKey}
+                          aria-label={`${expandedKey === productKey ? 'Recolher' : 'Expandir'} histórico de ${productName}`}
+                        >
+                          <p className="font-semibold text-sm leading-tight truncate min-w-0">{productName}</p>
+                          <ChevronDown
+                            className={cn(
+                              'h-3.5 w-3.5 shrink-0 text-[var(--muted-foreground)] transition-transform duration-200 group-hover/title:text-[var(--foreground)]',
+                              expandedKey === productKey && 'rotate-180'
+                            )}
+                          />
+                        </button>
                         {missingStores.length > 0 && (
                           <button
                             onClick={() => openAdd(group)}
@@ -337,6 +388,39 @@ export function PricesClient() {
                           )
                         })}
                       </div>
+
+                      {/* Spark-chart section — expanded */}
+                      {expandedKey === productKey && (
+                        <div className="border-t border-[var(--border)] pt-2.5 mt-1 space-y-2">
+                          <p className="text-xs text-[var(--muted-foreground)] font-medium">Tendência de preço</p>
+                          {entries.map((entry) => {
+                            const store = stores.find((s) => s.id === entry.storeId)
+                            const sparkValues = priceHistory
+                              .filter((r) => r.productKey === productKey && r.storeId === entry.storeId)
+                              .sort((a, b) => a.recordedAt.localeCompare(b.recordedAt))
+                              .slice(-10)
+                              .map((r) => r.price)
+                            return (
+                              <div key={entry.storeId} className="flex items-center gap-2 min-w-0">
+                                <span className="text-sm shrink-0">{store?.icon ?? '🏪'}</span>
+                                <span className="text-xs text-[var(--muted-foreground)] w-16 truncate shrink-0">
+                                  {store?.name ?? entry.storeId}
+                                </span>
+                                {sparkValues.length >= 2 ? (
+                                  <>
+                                    <SparkLine values={sparkValues} />
+                                    <span className="text-xs text-[var(--muted-foreground)] shrink-0 tabular-nums">
+                                      {formatCurrency(sparkValues[sparkValues.length - 1])}
+                                    </span>
+                                  </>
+                                ) : (
+                                  <span className="flex-1 text-xs text-[var(--muted-foreground)] italic">sem histórico</span>
+                                )}
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
                 )

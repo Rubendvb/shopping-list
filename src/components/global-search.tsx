@@ -1,7 +1,7 @@
 'use client'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { useEffect, useState, useMemo, useRef } from 'react'
-import { Search, X, ListChecks } from 'lucide-react'
+import { Search, X, ListChecks, History } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store/use-app-store'
@@ -16,9 +16,11 @@ export function GlobalSearch() {
   const close = useGlobalSearch((s) => s.close)
 
   const [query, setQuery] = useState('')
+  const [includeCompleted, setIncludeCompleted] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   const activeLists = useAppStore(useShallow((s) => s.lists.filter((l) => !l.isCompleted)))
+  const completedLists = useAppStore(useShallow((s) => s.lists.filter((l) => l.isCompleted)))
   const items = useAppStore(useShallow((s) => s.items))
   const categories = useAppStore((s) => s.categories)
 
@@ -34,12 +36,15 @@ export function GlobalSearch() {
     return () => document.removeEventListener('keydown', onKey)
   }, [open])
 
-  // Reset query on close
+  // Reset state on close
   useEffect(() => {
-    if (!isOpen) setQuery('')
+    if (!isOpen) {
+      setQuery('')
+      setIncludeCompleted(false)
+    }
   }, [isOpen])
 
-  const results = useMemo(() => {
+  const activeResults = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) return []
 
@@ -59,11 +64,84 @@ export function GlobalSearch() {
       .map((list) => ({ list, items: grouped.get(list.id)! }))
   }, [query, activeLists, items])
 
-  const totalCount = results.reduce((s, g) => s + g.items.length, 0)
+  const completedResults = useMemo(() => {
+    if (!includeCompleted) return []
+    const q = query.trim().toLowerCase()
+    if (!q) return []
+
+    const completedIds = new Set(completedLists.map((l) => l.id))
+    const matching = items.filter(
+      (i) => completedIds.has(i.listId) && i.name.toLowerCase().includes(q)
+    )
+
+    const grouped = new Map<string, typeof matching>()
+    for (const item of matching) {
+      if (!grouped.has(item.listId)) grouped.set(item.listId, [])
+      grouped.get(item.listId)!.push(item)
+    }
+
+    return completedLists
+      .filter((l) => grouped.has(l.id))
+      .map((list) => ({ list, items: grouped.get(list.id)! }))
+  }, [query, includeCompleted, completedLists, items])
+
+  const totalCount = activeResults.reduce((s, g) => s + g.items.length, 0)
+    + completedResults.reduce((s, g) => s + g.items.length, 0)
+  const hasResults = activeResults.length > 0 || completedResults.length > 0
 
   function navigate(listId: string) {
     router.push(`/dashboard/listas/${listId}`)
     close()
+  }
+
+  function ResultRow({
+    item,
+    listId,
+    muted,
+  }: {
+    item: ReturnType<typeof useAppStore.getState>['items'][0]
+    listId: string
+    muted?: boolean
+  }) {
+    const category = categories.find((c) => c.id === item.categoryId)
+    const unit = normalizeUnit(item.unit)
+    return (
+      <button
+        onClick={() => navigate(listId)}
+        className={cn(
+          'w-full flex items-center gap-3 px-4 py-2 hover:bg-[var(--accent)] transition-colors cursor-pointer text-left',
+          (item.isPurchased || muted) && 'opacity-50'
+        )}
+      >
+        <span className="text-sm shrink-0 text-[var(--muted-foreground)]">
+          {item.isPurchased ? '✓' : '□'}
+        </span>
+        <div className="flex-1 min-w-0">
+          <span
+            className={cn(
+              'text-sm font-medium',
+              item.isPurchased && 'line-through'
+            )}
+          >
+            {item.name}
+          </span>
+          <span className="text-xs text-[var(--muted-foreground)] ml-1.5">
+            {item.quantity}
+            {unit ? ` ${unitAbbr(unit)}` : 'x'}
+          </span>
+          {category && (
+            <span className="text-xs text-[var(--muted-foreground)] ml-1.5">
+              · {category.icon}
+            </span>
+          )}
+        </div>
+        {item.estimatedPrice !== undefined && (
+          <span className="text-xs text-[var(--muted-foreground)] tabular-nums shrink-0">
+            {formatCurrency(item.estimatedPrice)}
+          </span>
+        )}
+      </button>
+    )
   }
 
   return (
@@ -111,22 +189,48 @@ export function GlobalSearch() {
                   Digite para buscar itens em todas as listas ativas
                 </p>
               </div>
-            ) : results.length === 0 ? (
+            ) : !hasResults ? (
               <div className="flex flex-col items-center justify-center py-12 text-center">
                 <p className="text-sm text-[var(--muted-foreground)]">
                   Nenhum item encontrado para &ldquo;{query}&rdquo;
                 </p>
+                {!includeCompleted && completedLists.length > 0 && (
+                  <button
+                    onClick={() => setIncludeCompleted(true)}
+                    className="mt-3 text-xs text-[var(--muted-foreground)] underline underline-offset-2 hover:text-[var(--foreground)] transition-colors cursor-pointer"
+                  >
+                    Incluir listas concluídas na busca
+                  </button>
+                )}
               </div>
             ) : (
               <div className="py-2">
-                <p className="px-4 pb-2 text-xs text-[var(--muted-foreground)]">
-                  {totalCount} ite{totalCount !== 1 ? 'ns' : 'm'} em{' '}
-                  {results.length} lista{results.length !== 1 ? 's' : ''}
-                </p>
+                {/* Results header + toggle */}
+                <div className="flex items-center justify-between px-4 pb-2 gap-2">
+                  <p className="text-xs text-[var(--muted-foreground)]">
+                    {totalCount} ite{totalCount !== 1 ? 'ns' : 'm'} em{' '}
+                    {activeResults.length + completedResults.length} lista{activeResults.length + completedResults.length !== 1 ? 's' : ''}
+                  </p>
+                  {completedLists.length > 0 && (
+                    <button
+                      onClick={() => setIncludeCompleted((v) => !v)}
+                      className={cn(
+                        'flex items-center gap-1.5 text-xs px-2 py-1 rounded-full border transition-colors cursor-pointer shrink-0',
+                        includeCompleted
+                          ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+                          : 'border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+                      )}
+                      aria-pressed={includeCompleted}
+                    >
+                      <History className="h-3 w-3" />
+                      Concluídas
+                    </button>
+                  )}
+                </div>
 
-                {results.map(({ list, items: groupItems }) => (
+                {/* Active list results */}
+                {activeResults.map(({ list, items: groupItems }) => (
                   <div key={list.id}>
-                    {/* List header — click goes to the list */}
                     <button
                       onClick={() => navigate(list.id)}
                       className="w-full flex items-center gap-2 px-4 py-1.5 hover:bg-[var(--accent)] transition-colors cursor-pointer text-left"
@@ -138,52 +242,43 @@ export function GlobalSearch() {
                         {groupItems.length} → abrir
                       </span>
                     </button>
-
-                    {/* Items in this list */}
-                    {groupItems.map((item) => {
-                      const category = categories.find((c) => c.id === item.categoryId)
-                      const unit = normalizeUnit(item.unit)
-                      return (
-                        <button
-                          key={item.id}
-                          onClick={() => navigate(list.id)}
-                          className={cn(
-                            'w-full flex items-center gap-3 px-4 py-2 hover:bg-[var(--accent)] transition-colors cursor-pointer text-left',
-                            item.isPurchased && 'opacity-50'
-                          )}
-                        >
-                          <span className="text-sm shrink-0 text-[var(--muted-foreground)]">
-                            {item.isPurchased ? '✓' : '□'}
-                          </span>
-                          <div className="flex-1 min-w-0">
-                            <span
-                              className={cn(
-                                'text-sm font-medium',
-                                item.isPurchased && 'line-through'
-                              )}
-                            >
-                              {item.name}
-                            </span>
-                            <span className="text-xs text-[var(--muted-foreground)] ml-1.5">
-                              {item.quantity}
-                              {unit ? ` ${unitAbbr(unit)}` : 'x'}
-                            </span>
-                            {category && (
-                              <span className="text-xs text-[var(--muted-foreground)] ml-1.5">
-                                · {category.icon}
-                              </span>
-                            )}
-                          </div>
-                          {item.estimatedPrice !== undefined && (
-                            <span className="text-xs text-[var(--muted-foreground)] tabular-nums shrink-0">
-                              {formatCurrency(item.estimatedPrice)}
-                            </span>
-                          )}
-                        </button>
-                      )
-                    })}
+                    {groupItems.map((item) => (
+                      <ResultRow key={item.id} item={item} listId={list.id} />
+                    ))}
                   </div>
                 ))}
+
+                {/* Completed list results */}
+                {completedResults.length > 0 && (
+                  <>
+                    <div className="flex items-center gap-2 px-4 pt-3 pb-1.5">
+                      <div className="flex-1 h-px bg-[var(--border)]" />
+                      <span className="text-xs text-[var(--muted-foreground)] shrink-0 flex items-center gap-1">
+                        <History className="h-3 w-3" />
+                        Listas concluídas
+                      </span>
+                      <div className="flex-1 h-px bg-[var(--border)]" />
+                    </div>
+                    {completedResults.map(({ list, items: groupItems }) => (
+                      <div key={list.id} className="opacity-70">
+                        <button
+                          onClick={() => navigate(list.id)}
+                          className="w-full flex items-center gap-2 px-4 py-1.5 hover:bg-[var(--accent)] transition-colors cursor-pointer text-left"
+                        >
+                          <span className="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide truncate">
+                            {list.name}
+                          </span>
+                          <span className="ml-auto text-xs text-[var(--muted-foreground)] shrink-0">
+                            {groupItems.length} → abrir
+                          </span>
+                        </button>
+                        {groupItems.map((item) => (
+                          <ResultRow key={item.id} item={item} listId={list.id} muted />
+                        ))}
+                      </div>
+                    ))}
+                  </>
+                )}
               </div>
             )}
           </div>

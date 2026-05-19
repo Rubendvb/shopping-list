@@ -78,21 +78,21 @@ Ordenado por prioridade dentro de cada categoria. Marcar com `[x]` ao concluir.
 
 ### Comparador de Preços
 
-- [ ] **C1** — Comparador não exibe tendência de preço ao longo do tempo  
-  `prices-client.tsx` — ao expandir um produto, mostrar mini spark-chart SVG dos últimos 10 registros de `priceHistory` para aquele `productKey + storeId`.
+- [x] **C1** — Comparador não exibe tendência de preço ao longo do tempo  
+  `prices-client.tsx` — chevron por produto expande seção "Tendência de preço"; `SparkLine` SVG inline com polyline + dot (verde=queda, vermelho=alta); filtra últimos 10 registros de `priceHistory` por `productKey + storeId`; "sem histórico" quando < 2 pontos.
 
 ### Busca Global
 
-- [ ] **S1** — Busca global não alcança listas concluídas  
-  `global-search.tsx` — toggle "Incluir listas concluídas"; ou seção separada "Histórico" nos resultados com visual mais opaco.
+- [x] **S1** — Busca global não alcança listas concluídas  
+  `global-search.tsx` — toggle pill "Concluídas" no header dos resultados; seção separada com divider "Listas concluídas" + `opacity-70`; atalho textual quando zero resultados e o toggle ainda está off; `aria-pressed` no botão.
 
 ### Acessibilidade
 
-- [ ] **A2** — `ConfirmDialog` sem `aria-describedby` ligando ao texto de descrição  
-  `components/ui/confirm-dialog.tsx` — verificar se `AlertDialogDescription` do Radix está corretamente associada ao dialog.
+- [x] **A2** — `ConfirmDialog` sem `aria-describedby` ligando ao texto de descrição  
+  `components/ui/confirm-dialog.tsx` — `AlertDialog.Description` sempre renderizado; quando `description` ausente usa `sr-only` para suprimir warning do Radix sem prejudicar leitores de tela.
 
-- [ ] **A3** — Badges de prioridade diferenciados só por cor (sem ícone/texto)  
-  `item-card.tsx` — adicionar ícone ou prefixo de texto nos badges (`↑ Alta`, `— Média`, `↓ Baixa`).
+- [x] **A3** — Badges de prioridade diferenciados só por cor (sem ícone/texto)  
+  `item-card.tsx` — `priorityLabel` atualizado para `↑ Alta`, `— Média`, `↓ Baixa`; símbolo e texto juntos garantem leitura acessível sem depender só de cor.
 
 ---
 

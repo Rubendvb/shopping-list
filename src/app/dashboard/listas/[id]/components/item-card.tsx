@@ -10,7 +10,7 @@ import { formatCurrency, cn } from '@/lib/utils'
 import { normalizeUnit, unitAbbr } from '@/lib/units'
 import type { Item, Category, Store } from '@/types'
 
-export const priorityLabel = { HIGH: 'Alta', MEDIUM: 'Média', LOW: 'Baixa' }
+export const priorityLabel = { HIGH: '↑ Alta', MEDIUM: '— Média', LOW: '↓ Baixa' }
 export const priorityColor = {
   HIGH: 'destructive' as const,
   MEDIUM: 'warning' as const,

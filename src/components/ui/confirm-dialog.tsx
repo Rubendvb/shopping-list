@@ -40,11 +40,14 @@ export function ConfirmDialog({
           <AlertDialog.Title className="text-base font-semibold leading-none">
             {title}
           </AlertDialog.Title>
-          {description && (
-            <AlertDialog.Description className="mt-2 text-sm text-[var(--muted-foreground)]">
-              {description}
-            </AlertDialog.Description>
-          )}
+          <AlertDialog.Description
+            className={cn(
+              'mt-2 text-sm',
+              description ? 'text-[var(--muted-foreground)]' : 'sr-only'
+            )}
+          >
+            {description ?? ''}
+          </AlertDialog.Description>
           <div className="mt-6 flex justify-end gap-3">
             <AlertDialog.Cancel className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}>
               {cancelLabel}
