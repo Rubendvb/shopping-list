@@ -231,6 +231,12 @@ export function ListDetailClient({ listId }: { listId: string }) {
     const { active, over } = event
     if (!over || active.id === over.id) return
 
+    const filtersActive = search || filterCategory !== 'all' || filterStatus !== 'all'
+    if (filtersActive) {
+      toast('Desative os filtros para reordenar os itens', 'destructive')
+      return
+    }
+
     const oldIndex = filtered.findIndex((i) => i.id === active.id)
     const newIndex = filtered.findIndex((i) => i.id === over.id)
     if (oldIndex === -1 || newIndex === -1) return
@@ -316,7 +322,7 @@ export function ListDetailClient({ listId }: { listId: string }) {
   }
 
   return (
-    <div className="space-y-6 pb-6">
+    <div className={`space-y-6 ${shoppingMode || list.isCompleted ? 'pb-6' : 'pb-24 md:pb-6'}`}>
       {/* Header */}
       <div className="flex items-start gap-3">
         <Button variant="ghost" size="icon" onClick={() => router.push('/dashboard/listas')}>

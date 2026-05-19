@@ -1,0 +1,227 @@
+# TODO — ListaFácil
+
+Backlog de melhorias, correções e novas features levantadas na análise completa do projeto.
+Ordenado por prioridade dentro de cada categoria. Marcar com `[x]` ao concluir.
+
+---
+
+## 🔴 Crítico — Bugs e problemas de impacto imediato
+
+- [x] **B2** — `calcActual` soma itens não comprados  
+  `lib/utils.ts` — já correto: `calcActual` já filtra `isPurchased` antes do reduce.
+
+- [x] **B1** — Reordenação com filtros ativos produz ordem errada  
+  `list-detail-client.tsx` — `handleDragEnd` bloqueia drag quando filtros estão ativos, exibindo aviso via toast.
+
+- [x] **W2** — App não funciona offline (sem Service Worker)  
+  `public/sw.js` — service worker manual com `CacheFirst` para assets estáticos (`/_next/static/`, `/icons/`) e `NetworkFirst` com fallback para páginas; registrado via `PwaRegister` no layout.
+
+- [x] **A1** — Toasts sem `aria-live` (invisíveis para leitores de tela)  
+  `components/ui/toaster.tsx` — `role="status" aria-live="polite"` nos toasts normais; `role="alert" aria-live="assertive"` nos destrutivos; `aria-label` no viewport.
+
+- [x] **M2** — FAB de adicionar item cobre conteúdo no iOS/Android  
+  `list-detail-client.tsx` — outer wrapper usa `pb-24 md:pb-6` quando o FAB está visível (não em modo compras nem lista concluída).
+
+---
+
+## 🟡 Alta — Features e melhorias de alto impacto
+
+### Bugs
+
+- [ ] **B3** — Scroll pula ao deletar item (só está tratado no toggle)  
+  `list-detail-client.tsx` — aplicar `savedScrollRef` na função `deleteItem` igual ao `toggleItem`.
+
+- [ ] **B4** — Entradas de `priceHistory`/`productPrices` ficam orphan após deletar item  
+  `items-slice.ts` — avaliar se `deleteItem` deve limpar `productPrices` do produto (ou documentar que é comportamento intencional).
+
+- [ ] **B5** — Nome longo de lista quebra o header no mobile  
+  `list-detail-client.tsx` — adicionar `truncate max-w-[60vw]` no `<h1>` do header.
+
+### Features
+
+- [ ] **F1** — Ações em lote nos itens (marcar, deletar, mover categoria)  
+  `list-detail-client.tsx` — adicionar `selectedItems: Set<string>` ao estado local; checkbox no header entra em modo seleção; botões flutuantes no rodapé para "Marcar todos", "Deletar selecionados".
+
+- [ ] **F2** — Desfazer (Undo) ao deletar item  
+  `list-detail-client.tsx` — toast de deleção ganha botão "Desfazer" ativo por 3s; item salvo em `useRef`; clicar chama `addItem` com os dados salvos.
+
+- [ ] **L3** — Botão "Marcar todos como comprado"  
+  `list-detail-client.tsx` — botão no modo compras ou no header; chama `updateItem` em loop para todos os itens pendentes com `{ isPurchased: true }`.
+
+- [ ] **MC1** — Modo compras não persiste ao sair da página  
+  `list-detail-client.tsx` — salvar `shoppingMode` em `sessionStorage` com chave `shopping-mode-${listId}`; restaurar no mount.
+
+- [ ] **F4** — Templates pessoais (salvar lista como template)  
+  `lists-slice.ts` + `lists-client.tsx` — botão "Salvar como template" no menu ⋯ da lista; salvar em `userTemplates: Template[]` no store; exibir antes dos templates padrão no fluxo de criação.
+
+### UX / Performance
+
+- [ ] **U1** — Filtros de lista não persistem entre navegações  
+  `list-detail-client.tsx` — salvar `search`, `filterCategory`, `filterStatus`, `sortBy` em `sessionStorage` por `listId`; restaurar ao montar.
+
+- [ ] **P1** — Auditoria de `useShallow` nas páginas  
+  `dashboard/page.tsx`, `historico/page.tsx`, `estatisticas/page.tsx` — aplicar `useShallow` em todos os seletores que retornam arrays derivados do store.
+
+- [ ] **LS1** — Sem indicador de uso do localStorage na UI  
+  `configuracoes/page.tsx` — exibir tamanho atual dos dados (`new Blob([JSON.stringify(state)]).size` em KB/MB); avisar quando > 4MB.
+
+### Histórico e Estatísticas
+
+- [ ] **E1** — Gráfico mensal ignora o filtro de período selecionado  
+  `use-statistics.ts` — calcular `monthlyData` dentro do período filtrado; ajustar array de meses dinamicamente baseado em `getPeriodCutoff()`.
+
+- [ ] **E2** — Histórico sem busca ou filtro de período  
+  `historico/page.tsx` — adicionar campo de busca por nome da lista + filtro de período (reutilizar controles das Estatísticas).
+
+- [ ] **E3** — Sem opção de deletar entrada do histórico  
+  `historico/page.tsx` + `lists-slice.ts` — botão de lixeira em cada card com `ConfirmDialog`; nova action `deleteHistory(id)` no slice.
+
+### Comparador de Preços
+
+- [ ] **C1** — Comparador não exibe tendência de preço ao longo do tempo  
+  `prices-client.tsx` — ao expandir um produto, mostrar mini spark-chart SVG dos últimos 10 registros de `priceHistory` para aquele `productKey + storeId`.
+
+### Busca Global
+
+- [ ] **S1** — Busca global não alcança listas concluídas  
+  `global-search.tsx` — toggle "Incluir listas concluídas"; ou seção separada "Histórico" nos resultados com visual mais opaco.
+
+### Acessibilidade
+
+- [ ] **A2** — `ConfirmDialog` sem `aria-describedby` ligando ao texto de descrição  
+  `components/ui/confirm-dialog.tsx` — verificar se `AlertDialogDescription` do Radix está corretamente associada ao dialog.
+
+- [ ] **A3** — Badges de prioridade diferenciados só por cor (sem ícone/texto)  
+  `item-card.tsx` — adicionar ícone ou prefixo de texto nos badges (`↑ Alta`, `— Média`, `↓ Baixa`).
+
+---
+
+## 🟢 Médio — Melhorias incrementais
+
+### Features
+
+- [ ] **F3** — Campo de nota rápida no `MarkPurchasedDialog` (modo compras)  
+  `mark-purchased-dialog.tsx` — adicionar `<Input>` opcional para `notes`; passar para `updateItem` ao confirmar.
+
+- [ ] **F5** — Exportar lista para impressão (CSS `@media print`)  
+  `list-detail-client.tsx` — botão "Imprimir" no menu ⋯; `window.print()` com stylesheet de impressão que esconde sidebar e formata a lista.
+
+- [ ] **F7** — Estatística de economia acumulada pelo Comparador  
+  `use-statistics.ts` — cruzar `priceHistory` com histórico de compras; calcular diferença entre preço pago e menor preço disponível na época; exibir "R$ X economizado" nas Estatísticas.
+
+- [ ] **L1** — "Adicionar todos os sugeridos" nas Estatísticas  
+  `estatisticas/page.tsx` — botão "Adicionar todos à lista" abre `Select` de lista-destino e chama `addItem` em loop para os top 5 itens sugeridos.
+
+- [ ] **L2** — Opção de limpar preços ao duplicar lista  
+  `lists-client.tsx` — checkbox "Limpar preços" no dialog de duplicação.
+
+### Mobile
+
+- [ ] **M1** — Swipe-to-delete em itens no mobile  
+  `item-card.tsx` — implementar com `onTouchStart/onTouchMove/onTouchEnd`; swipe left revela botão "Deletar" em vermelho.
+
+- [ ] **M3** — `EditItemDialog` muito alto no mobile (9 campos)  
+  Criar variante `Sheet` (bottom drawer) para mobile (`< md`); manter `Dialog` no desktop.
+
+### Performance
+
+- [ ] **P2** — `useStatistics` não usa `useShallow` no seletor de `history`  
+  `use-statistics.ts` — `const history = useAppStore(useShallow(s => s.history))`.
+
+- [ ] **P3** — `priceStatusMap` recalcula `getPriceAlert` para todos os itens a cada render  
+  `list-detail-client.tsx` — mover cálculo do alert para dentro do `ItemCard` (já é `React.memo`); só recalcula quando as props do item mudam.
+
+- [ ] **P5** — Sem `useDeferredValue` na busca do Comparador  
+  `prices-client.tsx` — `const deferredSearch = useDeferredValue(search)` para não bloquear o input.
+
+### Store / Arquitetura
+
+- [ ] **Z3** — `priceHistory` não tem limpeza automática (cap de 500 pode encher rápido)  
+  `configuracoes/page.tsx` — botão "Limpar histórico antigo" que mantém apenas os últimos N dias; ou aumentar cap para 1000.
+
+- [ ] **Z4** — Versão do schema não aparece na UI nem no backup exportado  
+  `configuracoes/page.tsx` — exibir versão atual; incluir `schemaVersion` no JSON exportado; validar na importação.
+
+### Refatoração
+
+- [ ] **R1** — `list-detail-client.tsx` com 500+ linhas  
+  Extrair: `useListActions` hook (toggle, delete, complete, share); componente `ItemList` (DndContext + cards).
+
+- [ ] **R4** — Emoji pickers duplicados em Stores e Categories  
+  Extrair `<EmojiColorPicker>` como componente compartilhado em `components/ui/`.
+
+- [ ] **R2** — `shareList` inline no client component  
+  Extrair `useShareList(list, items)` como hook em `hooks/use-share-list.ts`.
+
+### Drag & Drop
+
+- [ ] **D1** — Sem indicador visual de zona de drop durante drag  
+  `list-detail-client.tsx` — usar `DragOverlay` do `@dnd-kit/core` para ghost do item arrastado com opacity 50%.
+
+- [ ] **D2** — `DndContext` ativo mesmo fora do modo manual  
+  `list-detail-client.tsx` — desmontar `DndContext` quando `shoppingMode || sortBy !== 'manual'`.
+
+### Acessibilidade
+
+- [ ] **A4** — Verificar gerenciamento de foco ao abrir dialogs  
+  Testar se `autoFocus` no `ItemNameInput` está funcionando; adicionar `initialFocus` ref se necessário.
+
+### Visual / Microinterações
+
+- [ ] **U3** — Celebração ao marcar todos os itens como comprado  
+  `list-detail-client.tsx` — quando `purchased === listItems.length && listItems.length > 0`, mostrar banner/toast com ícone de troféu e botão "Concluir lista".
+
+- [ ] **U6** — Empty state do Comparador sem orientação para novos usuários  
+  `prices-client.tsx` — quando `productPrices.length === 0`, exibir empty state com instrução de como alimentar o Comparador.
+
+- [ ] **V1** — Sem animação de entrada ao adicionar item  
+  `item-card.tsx` — `animate-in fade-in slide-in-from-top-2 duration-200` ao montar.
+
+- [ ] **U4** — Ordenação padrão não persiste por lista  
+  `list-detail-client.tsx` — salvar `sortBy` em `localStorage` por `listId`.
+
+### PWA
+
+- [ ] **W1** — Manifest sem `screenshots` para install prompt  
+  `app/manifest.ts` — adicionar array `screenshots` com 2 capturas (mobile + desktop) para melhorar o install prompt no Android.
+
+### Outros
+
+- [ ] **B6** — Inputs de texto sem `maxLength`  
+  Adicionar `maxLength={100}` em nomes; `maxLength={500}` em `notes`.
+
+- [ ] **B7** — `completeList` aceita lista sem itens  
+  `list-detail-client.tsx` — desabilitar botão "Concluir" se `listItems.length === 0`.
+
+- [ ] **S2** — Autocomplete não lida com variações de nome do mesmo produto  
+  `prices-client.tsx` — botão "Mesclar produtos" para unificar dois `productKey`s.
+
+- [ ] **S3** — Autocomplete não prioriza itens comprados recentemente  
+  `use-item-suggestions.ts` — boost de itens com `recordedAt` nos últimos 30 dias no ranking de sugestões.
+
+- [ ] **MC2** — Modo compras sem atalho de teclado  
+  `list-detail-client.tsx` — atalho `S` (ou `Ctrl+Shift+S`) para toggle do shopping mode via `keydown` listener.
+
+- [ ] **LS3** — Dados persistidos sem compressão (pode chegar a 3MB+)  
+  `use-app-store.ts` — avaliar `lz-string` no `setItem`/`getItem` do storage Zustand (redução ~60%).
+
+- [ ] **P4** — `getProductBestPrice` percorre array inteiro a cada consulta  
+  `prices-slice.ts` ou `use-item-suggestions.ts` — manter `Map<productKey, ProductPrice>` como índice derivado para lookups O(1).
+
+- [ ] **U2** — Autocomplete não avisa quando preço digitado está acima do histórico  
+  `add-item-form.tsx` — quando `price > suggestion.price * 1.2`, mostrar aviso inline de referência de preço (estender `PriceAlertBanner` para o form de adição).
+
+- [ ] **C2** — Comparador sem filtro por categoria  
+  `prices-client.tsx` — filtro dropdown por categoria no topo (cruzar `productKey` com categorias dos itens que geraram os preços).
+
+- [ ] **R3** — `ConfirmDialog` requer gerenciar `open` state manualmente  
+  Extrair hook `useConfirm()` que retorna `{ confirm, ConfirmDialog }` com API `await confirm({ title, description })`.
+
+- [ ] **M4** — Tap targets dos botões de ação podem ser menores que 44px efetivos  
+  `item-card.tsx` — adicionar `touch-action: manipulation` e garantir `h-10 w-10 flex items-center justify-center` explícito.
+
+- [ ] **V3** — Badge de loja no item card não usa `store.color`  
+  `item-card.tsx` — aplicar `style={{ backgroundColor: store.color + '33' }}` no badge da loja.
+
+- [ ] **V2** — Progress bar do orçamento sem animação na primeira renderização  
+  `budget-card.tsx` — iniciar `width: 0%` e animar para o valor real após mount via `useEffect`.

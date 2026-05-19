@@ -14,6 +14,9 @@ export function Toaster() {
           key={t.id}
           open
           onOpenChange={(open) => !open && dismiss(t.id)}
+          role={t.variant === 'destructive' ? 'alert' : 'status'}
+          aria-live={t.variant === 'destructive' ? 'assertive' : 'polite'}
+          aria-atomic="true"
           className={cn(
             t.variant === 'success' &&
               'border-green-300 bg-green-50 text-green-900 dark:bg-green-950 dark:border-green-800 dark:text-green-100',
@@ -25,7 +28,7 @@ export function Toaster() {
           <ToastClose />
         </Toast>
       ))}
-      <ToastViewport />
+      <ToastViewport aria-label="Notificações" />
     </ToastProvider>
   )
 }

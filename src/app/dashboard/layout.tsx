@@ -2,6 +2,7 @@ import { Sidebar } from '@/components/sidebar'
 import { Toaster } from '@/components/ui/toaster'
 import { GlobalSearch } from '@/components/global-search'
 import { ErrorBoundary } from '@/components/error-boundary'
+import { PwaRegister } from '@/components/pwa-register'
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -14,6 +15,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </main>
       <Toaster />
       <GlobalSearch />
+      <PwaRegister />
     </div>
   )
 }
