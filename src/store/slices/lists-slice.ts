@@ -24,6 +24,7 @@ export interface ListsSlice {
   deleteList: (id: string) => void
   completeList: (id: string) => void
   duplicateList: (id: string) => string
+  deleteHistory: (id: string) => void
   saveListAsTemplate: (listId: string, name: string) => void
   deleteUserTemplate: (id: string) => void
 }
@@ -146,6 +147,10 @@ export const createListsSlice: StateCreator<AppStore, [], [], ListsSlice> = (set
       ),
       history: [entry, ...s.history],
     }))
+  },
+
+  deleteHistory: (id) => {
+    set((s) => ({ history: s.history.filter((h) => h.id !== id) }))
   },
 
   saveListAsTemplate: (listId, name) => {

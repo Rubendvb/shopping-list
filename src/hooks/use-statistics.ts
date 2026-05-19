@@ -44,13 +44,27 @@ export interface StatisticsResult {
   activeLists: ReturnType<typeof useAppStore.getState>['lists']
 }
 
-function getPeriodCutoff(period: Period): Date | null {
+export function getPeriodCutoff(period: Period): Date | null {
   if (period === 'all') return null
   const now = new Date()
   if (period === 'last-month') return new Date(now.getTime() - 30 * 86_400_000)
   if (period === 'last-3-months') return new Date(now.getTime() - 90 * 86_400_000)
   if (period === 'last-6-months') return new Date(now.getTime() - 180 * 86_400_000)
   return new Date(now.getFullYear(), 0, 1) // this-year
+}
+
+function getMonthsInPeriod(period: Period): string[] | null {
+  if (period === 'all') return null
+  const cutoff = getPeriodCutoff(period)!
+  const now = new Date()
+  const months: string[] = []
+  let cur = new Date(cutoff.getFullYear(), cutoff.getMonth(), 1)
+  const end = new Date(now.getFullYear(), now.getMonth(), 1)
+  while (cur <= end) {
+    months.push(cur.toISOString().slice(0, 7))
+    cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1)
+  }
+  return months
 }
 
 export function useStatistics(period: Period): StatisticsResult {
@@ -109,14 +123,20 @@ export function useStatistics(period: Period): StatisticsResult {
       if (!monthlyMap[key]) monthlyMap[key] = 0
       monthlyMap[key] += h.totalActual
     }
-    const monthlyData = Object.entries(monthlyMap)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .slice(-6)
-      .map(([month, total]) => ({ month, total }))
+    const periodMonths = getMonthsInPeriod(period)
+    let monthlyData: MonthlyStat[]
+    if (periodMonths) {
+      monthlyData = periodMonths.map((month) => ({ month, total: monthlyMap[month] ?? 0 }))
+    } else {
+      monthlyData = Object.entries(monthlyMap)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .slice(-12)
+        .map(([month, total]) => ({ month, total }))
+    }
     const maxMonthly = Math.max(...monthlyData.map((m) => m.total), 1)
 
     return { totalSpent, avgPerList, categoryStats, topItems, suggestions, maxCategory, monthlyData, maxMonthly }
-  }, [filteredHistory])
+  }, [filteredHistory, period])
 
   return {
     filteredHistory,

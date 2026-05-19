@@ -56,25 +56,25 @@ Ordenado por prioridade dentro de cada categoria. Marcar com `[x]` ao concluir.
 
 ### UX / Performance
 
-- [ ] **U1** — Filtros de lista não persistem entre navegações  
-  `list-detail-client.tsx` — salvar `search`, `filterCategory`, `filterStatus`, `sortBy` em `sessionStorage` por `listId`; restaurar ao montar.
+- [x] **U1** — Filtros de lista não persistem entre navegações  
+  `list-detail-client.tsx` — lazy initializers lêem `sessionStorage` com chave `listafacil:list-filters:${listId}`; `useEffect` persiste qualquer mudança nos 4 estados de filtro.
 
-- [ ] **P1** — Auditoria de `useShallow` nas páginas  
-  `dashboard/page.tsx`, `historico/page.tsx`, `estatisticas/page.tsx` — aplicar `useShallow` em todos os seletores que retornam arrays derivados do store.
+- [x] **P1** — Auditoria de `useShallow` nas páginas  
+  `dashboard/page.tsx`, `historico/page.tsx`, `estatisticas/page.tsx` — `useShallow` aplicado em todos os seletores que retornam arrays (`lists`, `items`, `history`, `categories`).
 
-- [ ] **LS1** — Sem indicador de uso do localStorage na UI  
-  `configuracoes/page.tsx` — exibir tamanho atual dos dados (`new Blob([JSON.stringify(state)]).size` em KB/MB); avisar quando > 4MB.
+- [x] **LS1** — Sem indicador de uso do localStorage na UI  
+  `configuracoes/page.tsx` — lê `listafacil-storage` do `localStorage`, calcula via `Blob.size`; barra de progresso colorida (verde/laranja/vermelho) + alerta textual acima de 4 MB.
 
 ### Histórico e Estatísticas
 
-- [ ] **E1** — Gráfico mensal ignora o filtro de período selecionado  
-  `use-statistics.ts` — calcular `monthlyData` dentro do período filtrado; ajustar array de meses dinamicamente baseado em `getPeriodCutoff()`.
+- [x] **E1** — Gráfico mensal ignora o filtro de período selecionado  
+  `use-statistics.ts` — `getPeriodCutoff` exportado; `getMonthsInPeriod` gera meses dinamicamente; períodos definidos mostram todos os meses do intervalo (com R$ 0); `all` exibe últimos 12 meses com dados.
 
-- [ ] **E2** — Histórico sem busca ou filtro de período  
-  `historico/page.tsx` — adicionar campo de busca por nome da lista + filtro de período (reutilizar controles das Estatísticas).
+- [x] **E2** — Histórico sem busca ou filtro de período  
+  `historico/page.tsx` — campo de busca por nome da lista + filtro de período reutilizando `periodOptions`/`getPeriodCutoff` das Estatísticas; estado vazio específico para "sem resultados".
 
-- [ ] **E3** — Sem opção de deletar entrada do histórico  
-  `historico/page.tsx` + `lists-slice.ts` — botão de lixeira em cada card com `ConfirmDialog`; nova action `deleteHistory(id)` no slice.
+- [x] **E3** — Sem opção de deletar entrada do histórico  
+  `historico/page.tsx` + `lists-slice.ts` — `deleteHistory(id)` no slice; botão de lixeira com `cursor-pointer` em cada card (visível no mobile, hover no desktop via `group`); `ConfirmDialog` com nome da entrada; toast de confirmação.
 
 ### Comparador de Preços
 
