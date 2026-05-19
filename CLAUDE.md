@@ -16,7 +16,7 @@ See `prompt.md` for the full feature spec (in Portuguese).
 | Styling             | Tailwind CSS v4 with CSS custom properties       |
 | State / Persistence | Zustand v5 + `persist` middleware → localStorage |
 | Theme               | next-themes (dark mode)                          |
-| PWA                 | Web App Manifest (`app/manifest.ts`, `app/icon.tsx`) |
+| PWA                 | Web App Manifest + Service Worker manual (`public/sw.js`, `components/pwa-register.tsx`) |
 
 ## Development Commands
 
@@ -61,6 +61,7 @@ src/
       progress.tsx          # Progress bar primitive
       skeleton.tsx          # Skeleton loading primitive
     global-search.tsx # Cmd+K / Ctrl+K search modal (across all active lists)
+    pwa-register.tsx  # Registers public/sw.js on mount (client component, mounted in dashboard/layout.tsx)
     error-boundary.tsx# React error boundary wrapper
     sidebar.tsx       # Navigation sidebar with mobile hamburger
     theme-toggle.tsx  # Dark/light mode toggle
@@ -151,6 +152,8 @@ Item units use the typed `Unit = 'UN' | 'KG' | 'G' | 'L' | 'ML' | 'CX' | 'PCT'` 
 
 Call `toast(message, variant?)` from `@/hooks/use-toast` anywhere in the component tree. Variants: `'default'` | `'success'` | `'destructive'`. The `Toaster` component is mounted once in `dashboard/layout.tsx` and auto-dismisses after 3 s.
 
+Accessibility: each `Toast` carries `role="status" aria-live="polite"` for default/success variants and `role="alert" aria-live="assertive"` for destructive. The `ToastViewport` has `aria-label="Notificações"`. Do not change these attributes.
+
 ### Confirmation dialogs
 
 Use `<ConfirmDialog>` from `@/components/ui/confirm-dialog` instead of `window.confirm()`. Props: `open`, `onOpenChange`, `title`, `description`, `confirmLabel`, `cancelLabel`, `variant` (`'default'` | `'destructive'`), `onConfirm`.
@@ -192,6 +195,8 @@ Returns `null` when there's no comparison data (fewer than 2 stores with prices 
 
 `list-detail-client.tsx` has a local `shoppingMode` boolean state. When active: budget card, filters, add-item form, and edit/delete buttons are hidden; checkboxes and item names are enlarged for easy one-handed use. Does not touch the store.
 
+The page's outer wrapper uses `pb-24 md:pb-6` when the FAB (add-item form) is visible (i.e., `!shoppingMode && !list.isCompleted`) so that the last list item is never hidden behind the floating button on mobile.
+
 ### List detail header actions
 
 On **mobile**, secondary actions (Edit list, Duplicate, Share) are collapsed into a `DropdownMenu` (⋯ button) to avoid header overflow. Primary actions (Shopping mode toggle, Complete) remain inline. On **desktop** (`md+`), all buttons are shown inline. Use `<DropdownMenu>` from `@/components/ui/dropdown-menu` for any new overflow menus.
@@ -203,6 +208,8 @@ On **mobile**, secondary actions (Edit list, Duplicate, Share) are collapsed int
 ### Manual sort (drag & drop)
 
 `Item` has an `order?: number` field. Select "Manual" in the sort dropdown to enable drag handles (⠿ `GripVertical`). Uses `@dnd-kit/core` + `@dnd-kit/sortable`. `PointerSensor` has `activationConstraint: { distance: 8 }` to prevent drag/scroll conflict on mobile. The drag handle uses `touch-none` and a 40×40 px touch target on mobile. On drag end, `reorderItems` is called with the new full order. In manual mode, pending items always sort before purchased items within each group; `order` determines position within each group.
+
+**Filter guard**: `handleDragEnd` returns early with a destructive toast if any filter is active (`search`, `filterCategory !== 'all'`, or `filterStatus !== 'all'`). Dragging while filtered would silently corrupt the global order.
 
 ### Responsive action buttons
 

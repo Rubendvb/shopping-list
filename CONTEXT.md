@@ -34,7 +34,7 @@ Aplicativo web de gerenciamento de listas de compras. Single-user, sem autentica
 - Compartilhar lista como texto (Web Share API + fallback clipboard)
 - Exportar/importar dados como JSON (backup)
 - Notificações de feedback (Toasts) e diálogos de confirmação
-- PWA: app instalável (`manifest.webmanifest`, ícones)
+- PWA: app instalável (`manifest.webmanifest`, ícones) + Service Worker offline (`public/sw.js`): cache-first para assets estáticos (`/_next/static/`, `/icons/`), network-first com fallback para páginas
 - Guard de armazenamento cheio: toast de erro quando localStorage lança `QuotaExceededError`
 
 ---
@@ -69,7 +69,7 @@ shopping-list/
     │   ├── page.tsx                # Redireciona para /dashboard
     │   ├── globals.css             # Variáveis CSS de tema (light/dark) + Tailwind
     │   └── dashboard/
-    │       ├── layout.tsx          # Layout com <Sidebar>, <GlobalSearch> + <Toaster>
+    │       ├── layout.tsx          # Layout com <Sidebar>, <GlobalSearch>, <Toaster> + <PwaRegister>
     │       ├── page.tsx            # Home: cards de resumo + listas recentes
     │       ├── listas/
     │       │   ├── page.tsx        # Wrapper → <ListsClient>
@@ -102,6 +102,7 @@ shopping-list/
     │           └── page.tsx        # Exportar/importar JSON
     ├── components/
     │   ├── global-search.tsx       # Modal de busca global (Cmd+K / Ctrl+K)
+    │   ├── pwa-register.tsx        # Registra public/sw.js no mount (client component)
     │   ├── error-boundary.tsx      # React ErrorBoundary wrapper
     │   ├── sidebar.tsx             # Navegação lateral (mobile-friendly) + badge de contagem
     │   ├── theme-toggle.tsx        # Botão light/dark
@@ -462,6 +463,8 @@ No **mobile**, ações secundárias (Editar lista, Duplicar, Compartilhar) ficam
 
 Chamar `toast(message, variant?)` de `@/hooks/use-toast` de qualquer parte da árvore. Variantes: `'default'` | `'success'` | `'destructive'`. Auto-dismiss em 3 s. `<Toaster>` está montado em `dashboard/layout.tsx`.
 
+**Acessibilidade:** cada `Toast` tem `role="status" aria-live="polite"` (default/success) ou `role="alert" aria-live="assertive"` (destructive). `ToastViewport` tem `aria-label="Notificações"`.
+
 ---
 
 ## Diálogos de confirmação
@@ -474,11 +477,31 @@ Usar `<ConfirmDialog>` de `@/components/ui/confirm-dialog` ao invés de `window.
 
 `Item.order` é a posição manual dentro de uma lista. Selecionar "Manual" no sort dropdown exibe alças de arrasto (⠿). Usa `@dnd-kit/core` + `@dnd-kit/sortable`. `PointerSensor` com `activationConstraint: { distance: 8 }` evita conflito drag/scroll no mobile. No modo manual: pendentes sempre antes de comprados; `order` determina posição dentro de cada grupo.
 
+**Guard de filtros:** `handleDragEnd` retorna cedo com toast destrutivo se algum filtro estiver ativo (`search`, `filterCategory !== 'all'` ou `filterStatus !== 'all'`). Arrastar com filtros ativos causaria corrupção silenciosa da ordem global.
+
 ---
 
 ## Compartilhar lista
 
 `shareList()` em `list-detail-client.tsx` gera texto formatado (`✓`/`□` por item com qtd, unidade e preço total). Usa `navigator.share` quando disponível. Fallback: `navigator.clipboard.writeText`. `AbortError` é silenciado.
+
+---
+
+## PWA e Service Worker
+
+`public/sw.js` — service worker manual (sem build plugin), compatível com Turbopack (Next.js 16).
+
+**Estratégias de cache:**
+- `/_next/static/**` e `/icons/**` → **CacheFirst** (assets estáticos; servidos do cache imediatamente)
+- Navegação de página (`request.mode === 'navigate'`) → **NetworkFirst** com fallback para cache; redireciona para `/dashboard` se offline e sem cache da página específica
+
+**Ciclo de vida:**
+- `install`: `skipWaiting()` imediato
+- `activate`: remove caches antigos (mantém `listafacil-static-v1` e `listafacil-pages-v1`), depois `clients.claim()`
+
+**Registro:** `<PwaRegister>` (`components/pwa-register.tsx`) é um client component que chama `navigator.serviceWorker.register('/sw.js')` no `useEffect`. Montado em `dashboard/layout.tsx`. Falhas de registro são silenciosas (best-effort).
+
+**Aviso Turbopack:** plugins como `@ducanh2912/next-pwa` injetam webpack plugins incompatíveis com Next.js 16 (Turbopack default). Manter o service worker manual (`public/sw.js`).
 
 ---
 
