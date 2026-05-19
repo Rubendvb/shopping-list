@@ -1,5 +1,5 @@
 'use client'
-import { useState, useMemo, useRef } from 'react'
+import { useState, useMemo, useRef, useDeferredValue } from 'react'
 import { Plus, Pencil, Trash2, TrendingDown, Search, X, ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -83,6 +83,7 @@ export function PricesClient() {
   const removeProductPrice = useAppStore((s) => s.removeProductPrice)
 
   const [search, setSearch] = useState('')
+  const deferredSearch = useDeferredValue(search)
   const searchRef = useRef<HTMLInputElement>(null)
   const [expandedKey, setExpandedKey] = useState<string | null>(null)
 
@@ -136,10 +137,10 @@ export function PricesClient() {
   }, [productPrices])
 
   const filtered = useMemo(() => {
-    if (!search.trim()) return groups
-    const q = search.toLowerCase()
+    if (!deferredSearch.trim()) return groups
+    const q = deferredSearch.toLowerCase()
     return groups.filter((g) => g.productName.toLowerCase().includes(q))
-  }, [groups, search])
+  }, [groups, deferredSearch])
 
   const availableStoresToAdd = useMemo(() => {
     if (!addTarget) return []

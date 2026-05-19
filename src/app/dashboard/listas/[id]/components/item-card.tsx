@@ -1,5 +1,5 @@
 'use client'
-import React from 'react'
+import React, { useMemo } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Pencil, Trash2, CheckCircle2, Circle, GripVertical } from 'lucide-react'
@@ -8,7 +8,8 @@ import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { formatCurrency, cn } from '@/lib/utils'
 import { normalizeUnit, unitAbbr } from '@/lib/units'
-import type { Item, Category, Store } from '@/types'
+import { getPriceAlert } from '@/lib/price-alert'
+import type { Item, Category, Store, ProductPrice } from '@/types'
 
 export const priorityLabel = { HIGH: '↑ Alta', MEDIUM: '— Média', LOW: '↓ Baixa' }
 export const priorityColor = {
@@ -27,10 +28,7 @@ interface ItemCardProps {
   isSelected?: boolean
   categories: Category[]
   stores: Store[]
-  priceStatus?: 'best' | 'tie' | 'above'
-  betterStoreNames?: string[]
-  /** cents — how much cheaper the best price is (only when status is 'above') */
-  savings?: number
+  productPrices: ProductPrice[]
   onToggle: (id: string, isPurchased: boolean) => void
   onEdit: (item: Item) => void
   onDelete: (id: string) => void
@@ -46,14 +44,17 @@ export const SortableItemCard = React.memo(function SortableItemCard({
   isSelected,
   categories,
   stores,
-  priceStatus,
-  betterStoreNames,
-  savings,
+  productPrices,
   onToggle,
   onEdit,
   onDelete,
   onSelect,
 }: ItemCardProps) {
+  const priceAlert = useMemo(() => {
+    if (!item.estimatedPrice || !item.storeId) return null
+    return getPriceAlert(item.name, item.estimatedPrice, item.storeId, productPrices, stores)
+  }, [item.name, item.estimatedPrice, item.storeId, productPrices, stores])
+
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
     disabled: !isDraggable,
@@ -161,19 +162,19 @@ export const SortableItemCard = React.memo(function SortableItemCard({
                       {store.icon} {store.name}
                     </span>
                   )}
-                  {priceStatus === 'best' && (
+                  {priceAlert?.status === 'best' && (
                     <Badge variant="success" className="text-xs">
                       Melhor preço
                     </Badge>
                   )}
-                  {priceStatus === 'tie' && (
+                  {priceAlert?.status === 'tie' && (
                     <Badge variant="outline" className="text-xs">
                       Empate
                     </Badge>
                   )}
-                  {priceStatus === 'above' && betterStoreNames && betterStoreNames.length > 0 && savings !== undefined && (
+                  {priceAlert?.status === 'above' && priceAlert.betterStoreNames.length > 0 && (
                     <Badge variant="warning" className="text-xs">
-                      ↓ {betterStoreNames.join(', ')} · -{formatCurrency(savings)}
+                      ↓ {priceAlert.betterStoreNames.join(', ')} · -{formatCurrency(priceAlert.savings)}
                     </Badge>
                   )}
                 </>

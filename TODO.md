@@ -125,13 +125,13 @@ Ordenado por prioridade dentro de cada categoria. Marcar com `[x]` ao concluir.
 
 ### Performance
 
-- [ ] **P2** — `useStatistics` não usa `useShallow` no seletor de `history`  
+- [x] **P2** — `useStatistics` não usa `useShallow` no seletor de `history`  
   `use-statistics.ts` — `const history = useAppStore(useShallow(s => s.history))`.
 
-- [ ] **P3** — `priceStatusMap` recalcula `getPriceAlert` para todos os itens a cada render  
+- [x] **P3** — `priceStatusMap` recalcula `getPriceAlert` para todos os itens a cada render  
   `list-detail-client.tsx` — mover cálculo do alert para dentro do `ItemCard` (já é `React.memo`); só recalcula quando as props do item mudam.
 
-- [ ] **P5** — Sem `useDeferredValue` na busca do Comparador  
+- [x] **P5** — Sem `useDeferredValue` na busca do Comparador  
   `prices-client.tsx` — `const deferredSearch = useDeferredValue(search)` para não bloquear o input.
 
 ### Store / Arquitetura

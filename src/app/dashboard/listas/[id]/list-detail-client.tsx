@@ -55,7 +55,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { formatCurrency, calcEstimated, calcActual } from '@/lib/utils'
-import { getPriceAlert } from '@/lib/price-alert'
 import { normalizeUnit, unitAbbr } from '@/lib/units'
 import { useAppStore } from '@/store/use-app-store'
 import { useMounted } from '@/hooks/use-mounted'
@@ -180,22 +179,6 @@ export function ListDetailClient({ listId }: { listId: string }) {
     filterStatus,
     sortBy,
   })
-
-  // Compute price status per item using global productPrices table
-  const priceStatusMap = useMemo(() => {
-    const map = new Map<string, { status: 'best' | 'tie' | 'above'; betterStoreNames?: string[]; savings?: number }>()
-    for (const item of listItems) {
-      if (!item.estimatedPrice || !item.storeId) continue
-      const alert = getPriceAlert(item.name, item.estimatedPrice, item.storeId, productPrices, stores)
-      if (!alert) continue
-      if (alert.status === 'best' || alert.status === 'tie') {
-        map.set(item.id, { status: alert.status })
-      } else {
-        map.set(item.id, { status: 'above', betterStoreNames: alert.betterStoreNames, savings: alert.savings })
-      }
-    }
-    return map
-  }, [listItems, productPrices, stores])
 
   if (!mounted) return (
     <div className="space-y-6 pb-6">
@@ -729,29 +712,24 @@ export function ListDetailClient({ listId }: { listId: string }) {
                       {groupItems.length} ite{groupItems.length === 1 ? 'm' : 'ns'}
                     </Badge>
                   </div>
-                  {groupItems.map((item) => {
-                    const ps = priceStatusMap.get(item.id)
-                    return (
-                      <SortableItemCard
-                        key={item.id}
-                        item={item}
-                        isDraggable={false}
-                        shoppingMode={shoppingMode}
-                        isCompleted={!!list.isCompleted}
-                        selectionMode={selectionMode}
-                        isSelected={selectedItems.has(item.id)}
-                        categories={categories}
-                        stores={stores}
-                        priceStatus={ps?.status}
-                        betterStoreNames={ps?.betterStoreNames}
-                        savings={ps?.savings}
-                        onToggle={toggleItem}
-                        onEdit={setEditingItem}
-                        onDelete={deleteItem}
-                        onSelect={toggleSelection}
-                      />
-                    )
-                  })}
+                  {groupItems.map((item) => (
+                    <SortableItemCard
+                      key={item.id}
+                      item={item}
+                      isDraggable={false}
+                      shoppingMode={shoppingMode}
+                      isCompleted={!!list.isCompleted}
+                      selectionMode={selectionMode}
+                      isSelected={selectedItems.has(item.id)}
+                      categories={categories}
+                      stores={stores}
+                      productPrices={productPrices}
+                      onToggle={toggleItem}
+                      onEdit={setEditingItem}
+                      onDelete={deleteItem}
+                      onSelect={toggleSelection}
+                    />
+                  ))}
                 </div>
               )
             })}
@@ -759,29 +737,24 @@ export function ListDetailClient({ listId }: { listId: string }) {
         ) : (
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={filtered.map((i) => i.id)} strategy={verticalListSortingStrategy}>
-              {filtered.map((item) => {
-                const ps = priceStatusMap.get(item.id)
-                return (
-                  <SortableItemCard
-                    key={item.id}
-                    item={item}
-                    isDraggable={sortBy === 'manual' && !shoppingMode && !list.isCompleted && !selectionMode}
-                    shoppingMode={shoppingMode}
-                    isCompleted={!!list.isCompleted}
-                    selectionMode={selectionMode}
-                    isSelected={selectedItems.has(item.id)}
-                    categories={categories}
-                    stores={stores}
-                    priceStatus={ps?.status}
-                    betterStoreNames={ps?.betterStoreNames}
-                    savings={ps?.savings}
-                    onToggle={toggleItem}
-                    onEdit={setEditingItem}
-                    onDelete={deleteItem}
-                    onSelect={toggleSelection}
-                  />
-                )
-              })}
+              {filtered.map((item) => (
+                <SortableItemCard
+                  key={item.id}
+                  item={item}
+                  isDraggable={sortBy === 'manual' && !shoppingMode && !list.isCompleted && !selectionMode}
+                  shoppingMode={shoppingMode}
+                  isCompleted={!!list.isCompleted}
+                  selectionMode={selectionMode}
+                  isSelected={selectedItems.has(item.id)}
+                  categories={categories}
+                  stores={stores}
+                  productPrices={productPrices}
+                  onToggle={toggleItem}
+                  onEdit={setEditingItem}
+                  onDelete={deleteItem}
+                  onSelect={toggleSelection}
+                />
+              ))}
             </SortableContext>
           </DndContext>
         )}

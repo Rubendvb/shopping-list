@@ -69,7 +69,7 @@ function getMonthsInPeriod(period: Period): string[] | null {
 }
 
 export function useStatistics(period: Period): StatisticsResult {
-  const history = useAppStore((s) => s.history)
+  const history = useAppStore(useShallow((s) => s.history))
   const priceHistory = useAppStore((s) => s.priceHistory)
   const activeLists = useAppStore(useShallow((s) => s.lists.filter((l) => !l.isCompleted)))
 
