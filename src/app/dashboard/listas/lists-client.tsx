@@ -19,12 +19,15 @@ import {
   Select,
   SelectContent,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
 import { formatCurrency, calcEstimated } from '@/lib/utils'
 import { CurrencyInput } from '@/components/ui/currency-input'
 import { useAppStore } from '@/store/use-app-store'
+import { useShallow } from 'zustand/react/shallow'
 import { useMounted } from '@/hooks/use-mounted'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/hooks/use-toast'
@@ -36,6 +39,7 @@ export function ListsClient() {
   const mounted = useMounted()
   const lists = useAppStore((s) => s.lists)
   const items = useAppStore((s) => s.items)
+  const userTemplates = useAppStore(useShallow((s) => s.userTemplates))
   const addList = useAppStore((s) => s.addList)
   const addItem = useAppStore((s) => s.addItem)
   const deleteList = useAppStore((s) => s.deleteList)
@@ -49,7 +53,8 @@ export function ListsClient() {
   const [filter, setFilter] = useState<'all' | 'active' | 'completed'>('active')
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
 
-  const selectedTemplate = TEMPLATES.find((t) => t.id === selectedTemplateId) ?? null
+  const allTemplates = [...userTemplates, ...TEMPLATES]
+  const selectedTemplate = allTemplates.find((t) => t.id === selectedTemplateId) ?? null
 
   if (!mounted) return (
     <div className="space-y-6">
@@ -80,10 +85,10 @@ export function ListsClient() {
 
   function handleTemplateChange(templateId: string) {
     setSelectedTemplateId(templateId)
-    const tpl = TEMPLATES.find((t) => t.id === templateId)
+    const tpl = allTemplates.find((t) => t.id === templateId)
     if (tpl) {
       setName(tpl.name)
-      setDescription(tpl.description)
+      setDescription(tpl.description ?? '')
     }
   }
 
@@ -165,6 +170,18 @@ export function ListsClient() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none-placeholder" disabled className="hidden" />
+                    {userTemplates.length > 0 && (
+                      <>
+                        <SelectLabel>Meus templates</SelectLabel>
+                        {userTemplates.map((t) => (
+                          <SelectItem key={t.id} value={t.id}>
+                            ⭐ {t.name}
+                          </SelectItem>
+                        ))}
+                        <SelectSeparator />
+                        <SelectLabel>Templates padrão</SelectLabel>
+                      </>
+                    )}
                     {TEMPLATES.map((t) => (
                       <SelectItem key={t.id} value={t.id}>
                         {t.name}

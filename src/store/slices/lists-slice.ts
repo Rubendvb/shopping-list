@@ -1,5 +1,6 @@
 import type { StateCreator } from 'zustand'
 import type { List, PurchaseHistory } from '@/types'
+import type { TemplateItem, UserTemplate } from '@/lib/templates'
 import { genId, now } from '../helpers'
 import { calcEstimated, calcActual } from '@/lib/utils'
 import type { AppStore } from '../store-types'
@@ -14,6 +15,7 @@ interface AddListInput {
 export interface ListsSlice {
   lists: List[]
   history: PurchaseHistory[]
+  userTemplates: UserTemplate[]
   addList: (data: AddListInput) => string
   updateList: (
     id: string,
@@ -22,11 +24,14 @@ export interface ListsSlice {
   deleteList: (id: string) => void
   completeList: (id: string) => void
   duplicateList: (id: string) => string
+  saveListAsTemplate: (listId: string, name: string) => void
+  deleteUserTemplate: (id: string) => void
 }
 
 export const createListsSlice: StateCreator<AppStore, [], [], ListsSlice> = (set, get) => ({
   lists: [],
   history: [],
+  userTemplates: [],
 
   addList: ({ name, description, budget }) => {
     const id = genId()
@@ -141,5 +146,34 @@ export const createListsSlice: StateCreator<AppStore, [], [], ListsSlice> = (set
       ),
       history: [entry, ...s.history],
     }))
+  },
+
+  saveListAsTemplate: (listId, name) => {
+    const { lists, items } = get()
+    const list = lists.find((l) => l.id === listId)
+    if (!list) return
+
+    const listItems = items.filter((i) => i.listId === listId)
+    const templateItems: TemplateItem[] = listItems.map((i) => ({
+      name: i.name,
+      quantity: i.quantity,
+      unit: i.unit,
+      categoryId: i.categoryId,
+      priority: i.priority,
+    }))
+
+    const template: UserTemplate = {
+      id: genId(),
+      name,
+      description: list.description,
+      items: templateItems,
+      createdAt: now(),
+    }
+
+    set((s) => ({ userTemplates: [template, ...s.userTemplates] }))
+  },
+
+  deleteUserTemplate: (id) => {
+    set((s) => ({ userTemplates: s.userTemplates.filter((t) => t.id !== id) }))
   },
 })

@@ -1,4 +1,5 @@
 import type { List, Item, Category, Store, PriceRecord, ProductPrice, PurchaseHistory } from '@/types'
+import type { UserTemplate } from '@/lib/templates'
 import type { ListsSlice } from './slices/lists-slice'
 import type { ItemsSlice } from './slices/items-slice'
 import type { PricesSlice } from './slices/prices-slice'
@@ -13,6 +14,7 @@ export interface ImportDataInput {
   stores?: Store[]
   priceHistory?: PriceRecord[]
   productPrices?: ProductPrice[]
+  userTemplates?: UserTemplate[]
 }
 
 export interface DataSlice {

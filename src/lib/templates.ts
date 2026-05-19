@@ -15,6 +15,14 @@ export interface Template {
   items: TemplateItem[]
 }
 
+export interface UserTemplate {
+  id: string
+  name: string
+  description?: string
+  items: TemplateItem[]
+  createdAt: string
+}
+
 export const TEMPLATES: Template[] = [
   {
     id: 'mercado-basico',

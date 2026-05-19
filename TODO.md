@@ -39,20 +39,20 @@ Ordenado por prioridade dentro de cada categoria. Marcar com `[x]` ao concluir.
 
 ### Features
 
-- [ ] **F1** — Ações em lote nos itens (marcar, deletar, mover categoria)  
-  `list-detail-client.tsx` — adicionar `selectedItems: Set<string>` ao estado local; checkbox no header entra em modo seleção; botões flutuantes no rodapé para "Marcar todos", "Deletar selecionados".
+- [x] **F1** — Ações em lote nos itens (marcar, deletar, mover categoria)  
+  `list-detail-client.tsx` + `item-card.tsx` — `selectedItems: Set<string>` + `selectionMode` estado local; botão "Selecionar" na barra de filtros; Checkbox no card em modo seleção; barra flutuante fixa no rodapé com "Todos", "Marcar", "Excluir", "Cancelar".
 
-- [ ] **F2** — Desfazer (Undo) ao deletar item  
-  `list-detail-client.tsx` — toast de deleção ganha botão "Desfazer" ativo por 3s; item salvo em `useRef`; clicar chama `addItem` com os dados salvos.
+- [x] **F2** — Desfazer (Undo) ao deletar item  
+  `use-toast.ts` + `toaster.tsx` — toast suporta `action?: { label, onClick }`; `deleteItem` salva o item em `deletedItemRef` e exibe botão "Desfazer" de 3s; clicar restaura via `addItem`.
 
-- [ ] **L3** — Botão "Marcar todos como comprado"  
-  `list-detail-client.tsx` — botão no modo compras ou no header; chama `updateItem` em loop para todos os itens pendentes com `{ isPurchased: true }`.
+- [x] **L3** — Botão "Marcar todos como comprado"  
+  `list-detail-client.tsx` — botão "Marcar todos como comprado" abaixo da progress bar no modo compras; só aparece quando há itens pendentes.
 
-- [ ] **MC1** — Modo compras não persiste ao sair da página  
-  `list-detail-client.tsx` — salvar `shoppingMode` em `sessionStorage` com chave `shopping-mode-${listId}`; restaurar no mount.
+- [x] **MC1** — Modo compras não persiste ao sair da página  
+  `list-detail-client.tsx` — `useState` lazy initializer lê `sessionStorage` com chave `shopping-mode-${listId}`; `toggleShoppingMode` persiste ao alternar.
 
-- [ ] **F4** — Templates pessoais (salvar lista como template)  
-  `lists-slice.ts` + `lists-client.tsx` — botão "Salvar como template" no menu ⋯ da lista; salvar em `userTemplates: Template[]` no store; exibir antes dos templates padrão no fluxo de criação.
+- [x] **F4** — Templates pessoais (salvar lista como template)  
+  `templates.ts` + `lists-slice.ts` + `store-types.ts` + `use-app-store.ts` — `UserTemplate` no store v6 com migration; `saveListAsTemplate` + `deleteUserTemplate` actions; botão no menu ⋯ (mobile) e ícone inline (desktop) abre dialog com nome pré-preenchido; templates do usuário aparecem com ⭐ antes dos padrão no fluxo de criação.
 
 ### UX / Performance
 

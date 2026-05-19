@@ -5,6 +5,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { Pencil, Trash2, CheckCircle2, Circle, GripVertical } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { Checkbox } from '@/components/ui/checkbox'
 import { formatCurrency, cn } from '@/lib/utils'
 import { normalizeUnit, unitAbbr } from '@/lib/units'
 import type { Item, Category, Store } from '@/types'
@@ -22,6 +23,8 @@ interface ItemCardProps {
   isDraggable: boolean
   shoppingMode: boolean
   isCompleted: boolean
+  selectionMode?: boolean
+  isSelected?: boolean
   categories: Category[]
   stores: Store[]
   priceStatus?: 'best' | 'tie' | 'above'
@@ -31,6 +34,7 @@ interface ItemCardProps {
   onToggle: (id: string, isPurchased: boolean) => void
   onEdit: (item: Item) => void
   onDelete: (id: string) => void
+  onSelect?: (id: string) => void
 }
 
 export const SortableItemCard = React.memo(function SortableItemCard({
@@ -38,6 +42,8 @@ export const SortableItemCard = React.memo(function SortableItemCard({
   isDraggable,
   shoppingMode,
   isCompleted,
+  selectionMode,
+  isSelected,
   categories,
   stores,
   priceStatus,
@@ -46,6 +52,7 @@ export const SortableItemCard = React.memo(function SortableItemCard({
   onToggle,
   onEdit,
   onDelete,
+  onSelect,
 }: ItemCardProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
@@ -67,8 +74,9 @@ export const SortableItemCard = React.memo(function SortableItemCard({
       <Card
         className={cn(
           'transition-opacity group',
-          item.isPurchased && 'opacity-60',
-          isDragging && 'shadow-xl ring-2 ring-[var(--primary)] opacity-80'
+          item.isPurchased && !selectionMode && 'opacity-60',
+          isDragging && 'shadow-xl ring-2 ring-[var(--primary)] opacity-80',
+          selectionMode && isSelected && 'ring-2 ring-[var(--primary)]'
         )}
       >
         <CardContent className={cn('flex items-center gap-3', shoppingMode ? 'p-4' : 'p-3')}>
@@ -83,25 +91,34 @@ export const SortableItemCard = React.memo(function SortableItemCard({
             </button>
           )}
 
-          <button
-            onClick={() => onToggle(item.id, !item.isPurchased)}
-            aria-label={item.isPurchased ? 'Desmarcar item' : 'Marcar como comprado'}
-            className="shrink-0 cursor-pointer disabled:cursor-default"
-            disabled={isCompleted}
-          >
-            {item.isPurchased ? (
-              <CheckCircle2
-                className={cn(shoppingMode ? 'h-8 w-8' : 'h-5 w-5', 'text-green-500')}
-              />
-            ) : (
-              <Circle
-                className={cn(
-                  shoppingMode ? 'h-8 w-8' : 'h-5 w-5',
-                  'text-[var(--muted-foreground)]'
-                )}
-              />
-            )}
-          </button>
+          {selectionMode ? (
+            <Checkbox
+              checked={!!isSelected}
+              onCheckedChange={() => onSelect?.(item.id)}
+              aria-label={isSelected ? 'Desselecionar item' : 'Selecionar item'}
+              className="shrink-0 h-5 w-5"
+            />
+          ) : (
+            <button
+              onClick={() => onToggle(item.id, !item.isPurchased)}
+              aria-label={item.isPurchased ? 'Desmarcar item' : 'Marcar como comprado'}
+              className="shrink-0 cursor-pointer disabled:cursor-default"
+              disabled={isCompleted}
+            >
+              {item.isPurchased ? (
+                <CheckCircle2
+                  className={cn(shoppingMode ? 'h-8 w-8' : 'h-5 w-5', 'text-green-500')}
+                />
+              ) : (
+                <Circle
+                  className={cn(
+                    shoppingMode ? 'h-8 w-8' : 'h-5 w-5',
+                    'text-[var(--muted-foreground)]'
+                  )}
+                />
+              )}
+            </button>
+          )}
 
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
@@ -109,7 +126,7 @@ export const SortableItemCard = React.memo(function SortableItemCard({
                 className={cn(
                   'font-medium',
                   shoppingMode && 'text-lg',
-                  item.isPurchased && 'line-through text-[var(--muted-foreground)]'
+                  item.isPurchased && !selectionMode && 'line-through text-[var(--muted-foreground)]'
                 )}
               >
                 {item.name}
@@ -123,7 +140,7 @@ export const SortableItemCard = React.memo(function SortableItemCard({
                 {item.quantity}
                 {normalizeUnit(item.unit) ? ` ${unitAbbr(normalizeUnit(item.unit)!)}` : 'x'}
               </span>
-              {!shoppingMode && (
+              {!shoppingMode && !selectionMode && (
                 <>
                   <Badge variant={priorityColor[item.priority]} className="text-xs">
                     {priorityLabel[item.priority]}
@@ -162,14 +179,14 @@ export const SortableItemCard = React.memo(function SortableItemCard({
                 </>
               )}
             </div>
-            {!shoppingMode && item.notes && (
+            {!shoppingMode && !selectionMode && item.notes && (
               <p className="text-xs text-[var(--muted-foreground)] mt-0.5 truncate">
                 {item.notes}
               </p>
             )}
           </div>
 
-          {!shoppingMode && (
+          {!shoppingMode && !selectionMode && (
             <div className="text-right shrink-0">
               {item.estimatedPrice && (
                 <p className="text-sm font-medium">
@@ -184,7 +201,7 @@ export const SortableItemCard = React.memo(function SortableItemCard({
             </div>
           )}
 
-          {!isCompleted && !shoppingMode && (
+          {!isCompleted && !shoppingMode && !selectionMode && (
             <div className="flex items-center opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-150">
               <button
                 onClick={() => onEdit(item)}

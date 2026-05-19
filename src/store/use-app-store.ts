@@ -10,6 +10,7 @@ import { createCategoriesSlice } from './slices/categories-slice'
 import { createStoresSlice } from './slices/stores-slice'
 import type { AppStore, ImportDataInput } from './store-types'
 import type { Store, ProductPrice, PriceRecord, Item, Category, List, PurchaseHistory } from '@/types'
+import type { UserTemplate } from '@/lib/templates'
 
 // ─── migration state shape (partial — only data fields) ─────────────────────
 
@@ -21,6 +22,7 @@ interface PersistedState {
   stores: Store[]
   priceHistory: PriceRecord[]
   productPrices: ProductPrice[]
+  userTemplates: UserTemplate[]
 }
 
 // ─── store ───────────────────────────────────────────────────────────────────
@@ -34,7 +36,7 @@ export const useAppStore = create<AppStore>()(
       ...createCategoriesSlice(...a),
       ...createStoresSlice(...a),
 
-      importData: ({ lists, items, categories, history, stores, priceHistory, productPrices }: ImportDataInput) => {
+      importData: ({ lists, items, categories, history, stores, priceHistory, productPrices, userTemplates }: ImportDataInput) => {
         const [set] = a
         set({
           lists,
@@ -44,12 +46,13 @@ export const useAppStore = create<AppStore>()(
           stores: stores ?? DEFAULT_STORES,
           priceHistory: priceHistory ?? [],
           productPrices: productPrices ?? [],
+          userTemplates: userTemplates ?? [],
         })
       },
     }),
     {
       name: 'listafacil-storage',
-      version: 5,
+      version: 6,
       migrate: (persisted, fromVersion) => {
         const state = persisted as PersistedState
         if (fromVersion < 1) {
@@ -105,6 +108,9 @@ export const useAppStore = create<AppStore>()(
             })
           }
           state.productPrices = [...byKey.values()]
+        }
+        if (fromVersion < 6) {
+          if (!state.userTemplates) state.userTemplates = []
         }
         return state
       },

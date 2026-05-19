@@ -24,7 +24,20 @@ export function Toaster() {
               'border-red-300 bg-red-50 text-red-900 dark:bg-red-950 dark:border-red-800 dark:text-red-100'
           )}
         >
-          <ToastTitle>{t.message}</ToastTitle>
+          <div className="flex items-center gap-2 flex-1">
+            <ToastTitle className="flex-1">{t.message}</ToastTitle>
+            {t.action && (
+              <button
+                onClick={() => {
+                  t.action!.onClick()
+                  dismiss(t.id)
+                }}
+                className="shrink-0 text-xs font-semibold underline underline-offset-2 cursor-pointer hover:opacity-80 transition-opacity"
+              >
+                {t.action.label}
+              </button>
+            )}
+          </div>
           <ToastClose />
         </Toast>
       ))}

@@ -1,5 +1,6 @@
 'use client'
 import { useState, useMemo, useRef, useLayoutEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { notFound } from 'next/navigation'
 import { useShallow } from 'zustand/react/shallow'
@@ -29,6 +30,9 @@ import {
   SlidersHorizontal,
   ShoppingCart,
   X,
+  ListChecks,
+  Trash2,
+  LayoutTemplate,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -59,6 +63,13 @@ import { useListFilters } from '@/hooks/use-list-filters'
 import type { SortMode, StatusFilter } from '@/hooks/use-list-filters'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Label } from '@/components/ui/label'
 import type { Item } from '@/types'
 import { BudgetCard } from './components/budget-card'
 import { SortableItemCard, priorityOrder } from './components/item-card'
@@ -86,11 +97,14 @@ export function ListDetailClient({ listId }: { listId: string }) {
   )
   const storeUpdateItem = useAppStore((s) => s.updateItem)
   const storeDeleteItem = useAppStore((s) => s.deleteItem)
+  const storeAddItem = useAppStore((s) => s.addItem)
   const storeCompleteList = useAppStore((s) => s.completeList)
   const storeDuplicateList = useAppStore((s) => s.duplicateList)
   const storeReorderItems = useAppStore((s) => s.reorderItems)
+  const storeSaveListAsTemplate = useAppStore((s) => s.saveListAsTemplate)
 
   const savedScrollRef = useRef<number | null>(null)
+  const deletedItemRef = useRef<Item | null>(null)
 
   // Restore scroll position after item reorder caused by toggle (runs before browser paint)
   useLayoutEffect(() => {
@@ -105,11 +119,20 @@ export function ListDetailClient({ listId }: { listId: string }) {
   const [filterStatus, setFilterStatus] = useState<StatusFilter>('all')
   const [sortBy, setSortBy] = useState<SortMode>('priority')
 
-  const [shoppingMode, setShoppingMode] = useState(false)
+  // MC1 — lazy initializer reads sessionStorage on first client render; safe because the
+  // component returns a skeleton until mounted, so no SSR/hydration mismatch occurs.
+  const [shoppingMode, setShoppingMode] = useState(
+    () => typeof window !== 'undefined' && sessionStorage.getItem(`shopping-mode-${listId}`) === 'true'
+  )
+  const [selectionMode, setSelectionMode] = useState(false)
+  const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set())
+  const [confirmBatchDeleteOpen, setConfirmBatchDeleteOpen] = useState(false)
   const [confirmCompleteOpen, setConfirmCompleteOpen] = useState(false)
   const [editListOpen, setEditListOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<Item | null>(null)
   const [pendingPurchaseItem, setPendingPurchaseItem] = useState<Item | null>(null)
+  const [saveTemplateOpen, setSaveTemplateOpen] = useState(false)
+  const [templateName, setTemplateName] = useState('')
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -211,10 +234,109 @@ export function ListDetailClient({ listId }: { listId: string }) {
     })
   }
 
+  // F2 — undo delete
   function deleteItem(itemId: string) {
+    const item = listItems.find((i) => i.id === itemId)
     savedScrollRef.current = document.querySelector('main')?.scrollTop ?? null
     storeDeleteItem(itemId)
-    toast('Item removido', 'destructive')
+    if (item) {
+      deletedItemRef.current = item
+      toast('Item removido', 'destructive', {
+        label: 'Desfazer',
+        onClick: () => {
+          const it = deletedItemRef.current
+          if (!it) return
+          storeAddItem({
+            listId: it.listId,
+            name: it.name,
+            quantity: it.quantity,
+            unit: it.unit,
+            estimatedPrice: it.estimatedPrice !== undefined ? it.estimatedPrice / 100 : undefined,
+            categoryId: it.categoryId,
+            storeId: it.storeId,
+            priority: it.priority,
+            notes: it.notes,
+          })
+          deletedItemRef.current = null
+        },
+      })
+    }
+  }
+
+  // MC1 — persist shopping mode to sessionStorage
+  function toggleShoppingMode() {
+    setShoppingMode((v) => {
+      const next = !v
+      sessionStorage.setItem(`shopping-mode-${listId}`, String(next))
+      if (next) {
+        setSelectionMode(false)
+        setSelectedItems(new Set())
+      }
+      return next
+    })
+  }
+
+  // L3 — mark all pending as purchased
+  function markAllAsPurchased() {
+    const pending = listItems.filter((i) => !i.isPurchased)
+    if (pending.length === 0) return
+    for (const item of pending) {
+      storeUpdateItem(item.id, { isPurchased: true })
+    }
+    toast(`${pending.length} ${pending.length === 1 ? 'item marcado' : 'itens marcados'} como comprado${pending.length === 1 ? '' : 's'}`, 'success')
+  }
+
+  // F1 — batch selection helpers
+  function exitSelectionMode() {
+    setSelectionMode(false)
+    setSelectedItems(new Set())
+  }
+
+  function toggleSelection(itemId: string) {
+    setSelectedItems((prev) => {
+      const next = new Set(prev)
+      if (next.has(itemId)) next.delete(itemId)
+      else next.add(itemId)
+      return next
+    })
+  }
+
+  function selectAll() {
+    const pendingFiltered = filtered.filter((i) => !i.isPurchased)
+    const allSelected =
+      pendingFiltered.length > 0 && pendingFiltered.every((i) => selectedItems.has(i.id))
+    setSelectedItems(allSelected ? new Set() : new Set(pendingFiltered.map((i) => i.id)))
+  }
+
+  function markSelectedAsPurchased() {
+    const toMark = [...selectedItems].filter((id) => {
+      const item = listItems.find((i) => i.id === id)
+      return item && !item.isPurchased
+    })
+    for (const id of toMark) {
+      storeUpdateItem(id, { isPurchased: true })
+    }
+    exitSelectionMode()
+    if (toMark.length > 0) {
+      toast(`${toMark.length} ${toMark.length === 1 ? 'item marcado' : 'itens marcados'} como comprado${toMark.length === 1 ? '' : 's'}`, 'success')
+    }
+  }
+
+  function deleteSelected() {
+    const toDelete = [...selectedItems]
+    for (const id of toDelete) {
+      storeDeleteItem(id)
+    }
+    exitSelectionMode()
+    toast(`${toDelete.length} ${toDelete.length === 1 ? 'item excluído' : 'itens excluídos'}`, 'destructive')
+  }
+
+  // F4 — save list as template
+  function handleSaveTemplate() {
+    storeSaveListAsTemplate(listId, templateName.trim())
+    setSaveTemplateOpen(false)
+    setTemplateName('')
+    toast('Template salvo!', 'success')
   }
 
   function executeCompleteList() {
@@ -323,7 +445,7 @@ export function ListDetailClient({ listId }: { listId: string }) {
   }
 
   return (
-    <div className={`space-y-6 ${shoppingMode || list.isCompleted ? 'pb-6' : 'pb-24 md:pb-6'}`}>
+    <div className={`space-y-6 ${(shoppingMode || list.isCompleted) && !selectionMode ? 'pb-6' : 'pb-24 md:pb-6'}`}>
       {/* Header */}
       <div className="flex items-start gap-3">
         <Button variant="ghost" size="icon" onClick={() => router.push('/dashboard/listas')}>
@@ -343,7 +465,7 @@ export function ListDetailClient({ listId }: { listId: string }) {
             <Button
               variant={shoppingMode ? 'default' : 'outline'}
               size="sm"
-              onClick={() => setShoppingMode((v) => !v)}
+              onClick={toggleShoppingMode}
               aria-label="Modo de compras"
               aria-pressed={shoppingMode}
             >
@@ -366,6 +488,16 @@ export function ListDetailClient({ listId }: { listId: string }) {
                 <Button variant="ghost" size="icon" onClick={shareList} aria-label="Compartilhar lista">
                   <Share2 className="h-4 w-4" />
                 </Button>
+                {!list.isCompleted && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => { setTemplateName(list.name); setSaveTemplateOpen(true) }}
+                    aria-label="Salvar como template"
+                  >
+                    <LayoutTemplate className="h-4 w-4" />
+                  </Button>
+                )}
               </div>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -389,6 +521,15 @@ export function ListDetailClient({ listId }: { listId: string }) {
                     <Share2 className="h-4 w-4" />
                     Compartilhar
                   </DropdownMenuItem>
+                  {!list.isCompleted && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={() => { setTemplateName(list.name); setSaveTemplateOpen(true) }}>
+                        <LayoutTemplate className="h-4 w-4" />
+                        Salvar como template
+                      </DropdownMenuItem>
+                    </>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             </>
@@ -410,12 +551,18 @@ export function ListDetailClient({ listId }: { listId: string }) {
 
       {/* Shopping mode progress bar */}
       {shoppingMode && (
-        <div className="space-y-1">
+        <div className="space-y-2">
           <div className="flex justify-between text-sm text-[var(--muted-foreground)]">
             <span>{purchased}/{listItems.length} itens</span>
             <span>{Math.round(progress)}%</span>
           </div>
           <Progress value={progress} />
+          {listItems.some((i) => !i.isPurchased) && (
+            <Button variant="outline" size="sm" className="w-full" onClick={markAllAsPurchased}>
+              <CheckCircle2 className="h-4 w-4" />
+              Marcar todos como comprado
+            </Button>
+          )}
         </div>
       )}
 
@@ -489,6 +636,18 @@ export function ListDetailClient({ listId }: { listId: string }) {
               <SelectItem value="manual">Manual</SelectItem>
             </SelectContent>
           </Select>
+          {!list.isCompleted && (
+            <Button
+              variant={selectionMode ? 'default' : 'outline'}
+              size="sm"
+              onClick={() => (selectionMode ? exitSelectionMode() : setSelectionMode(true))}
+              aria-label="Modo de seleção"
+              aria-pressed={selectionMode}
+            >
+              <ListChecks className="h-4 w-4" />
+              <span className="hidden sm:inline">{selectionMode ? 'Cancelar' : 'Selecionar'}</span>
+            </Button>
+          )}
         </div>
       )}
 
@@ -526,6 +685,8 @@ export function ListDetailClient({ listId }: { listId: string }) {
                         isDraggable={false}
                         shoppingMode={shoppingMode}
                         isCompleted={!!list.isCompleted}
+                        selectionMode={selectionMode}
+                        isSelected={selectedItems.has(item.id)}
                         categories={categories}
                         stores={stores}
                         priceStatus={ps?.status}
@@ -534,6 +695,7 @@ export function ListDetailClient({ listId }: { listId: string }) {
                         onToggle={toggleItem}
                         onEdit={setEditingItem}
                         onDelete={deleteItem}
+                        onSelect={toggleSelection}
                       />
                     )
                   })}
@@ -550,9 +712,11 @@ export function ListDetailClient({ listId }: { listId: string }) {
                   <SortableItemCard
                     key={item.id}
                     item={item}
-                    isDraggable={sortBy === 'manual' && !shoppingMode && !list.isCompleted}
+                    isDraggable={sortBy === 'manual' && !shoppingMode && !list.isCompleted && !selectionMode}
                     shoppingMode={shoppingMode}
                     isCompleted={!!list.isCompleted}
+                    selectionMode={selectionMode}
+                    isSelected={selectedItems.has(item.id)}
                     categories={categories}
                     stores={stores}
                     priceStatus={ps?.status}
@@ -561,6 +725,7 @@ export function ListDetailClient({ listId }: { listId: string }) {
                     onToggle={toggleItem}
                     onEdit={setEditingItem}
                     onDelete={deleteItem}
+                    onSelect={toggleSelection}
                   />
                 )
               })}
@@ -570,12 +735,12 @@ export function ListDetailClient({ listId }: { listId: string }) {
       </div>
 
       {/* Mobile spacer */}
-      {!list.isCompleted && !shoppingMode && (
+      {!list.isCompleted && !shoppingMode && !selectionMode && (
         <div className="h-24 md:hidden" aria-hidden="true" />
       )}
 
-      {/* Add item form */}
-      {!list.isCompleted && !shoppingMode && (
+      {/* Add item form — hidden in selection mode to avoid FAB overlap */}
+      {!list.isCompleted && !shoppingMode && !selectionMode && (
         <AddItemForm listId={listId} categories={categories} stores={stores} />
       )}
 
@@ -615,6 +780,74 @@ export function ListDetailClient({ listId }: { listId: string }) {
         variant={purchased === 0 ? 'destructive' : 'default'}
         onConfirm={executeCompleteList}
       />
+
+      {/* F1 — batch delete confirmation */}
+      <ConfirmDialog
+        open={confirmBatchDeleteOpen}
+        onOpenChange={setConfirmBatchDeleteOpen}
+        title="Excluir itens selecionados"
+        description={`${selectedItems.size} ${selectedItems.size === 1 ? 'item será excluído' : 'itens serão excluídos'} permanentemente. Esta ação não pode ser desfeita.`}
+        confirmLabel="Excluir"
+        variant="destructive"
+        onConfirm={deleteSelected}
+      />
+
+      {/* F4 — save as template dialog */}
+      <Dialog open={saveTemplateOpen} onOpenChange={setSaveTemplateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Salvar como template</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 mt-2">
+            <div className="space-y-2">
+              <Label>Nome do template</Label>
+              <Input
+                placeholder="Ex: Mercado semanal"
+                value={templateName}
+                onChange={(e) => setTemplateName(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSaveTemplate()}
+                autoFocus
+              />
+            </div>
+            <Button
+              className="w-full"
+              onClick={handleSaveTemplate}
+              disabled={!templateName.trim()}
+            >
+              Salvar template
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* F1 — floating batch action bar (portalled to body to escape overflow:hidden parent) */}
+      {selectionMode && !shoppingMode && !list.isCompleted && mounted && createPortal(
+        <div className="fixed bottom-0 left-0 right-0 md:left-64 z-50 bg-[var(--background)] border-t border-[var(--border)] shadow-lg">
+          <div className="px-4 py-3 flex items-center gap-2">
+            <span className="text-sm text-[var(--muted-foreground)] flex-1">
+              {selectedItems.size} selecionado{selectedItems.size !== 1 ? 's' : ''}
+            </span>
+            <Button variant="ghost" size="sm" onClick={selectAll}>
+              {filtered.filter((i) => !i.isPurchased).length > 0 &&
+              filtered.filter((i) => !i.isPurchased).every((i) => selectedItems.has(i.id))
+                ? 'Desmarcar'
+                : 'Todos'}
+            </Button>
+            <Button size="sm" onClick={markSelectedAsPurchased} disabled={selectedItems.size === 0}>
+              <CheckCircle2 className="h-4 w-4" />
+              <span className="hidden sm:inline">Marcar</span>
+            </Button>
+            <Button variant="destructive" size="sm" onClick={() => setConfirmBatchDeleteOpen(true)} disabled={selectedItems.size === 0}>
+              <Trash2 className="h-4 w-4" />
+              <span className="hidden sm:inline">Excluir</span>
+            </Button>
+            <Button variant="outline" size="icon" onClick={exitSelectionMode} aria-label="Cancelar seleção">
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   )
 }
