@@ -28,5 +28,21 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: 'maskable',
       },
     ],
+    screenshots: [
+      {
+        src: '/screenshots/mobile.png',
+        sizes: '540x720',
+        type: 'image/png',
+        form_factor: 'narrow',
+        label: 'Lista de compras no mobile',
+      },
+      {
+        src: '/screenshots/desktop.png',
+        sizes: '1280x720',
+        type: 'image/png',
+        form_factor: 'wide',
+        label: 'Dashboard do ListaFácil no desktop',
+      },
+    ],
   }
 }

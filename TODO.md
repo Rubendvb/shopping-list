@@ -185,8 +185,8 @@ Ordenado por prioridade dentro de cada categoria. Marcar com `[x]` ao concluir.
 
 ### PWA
 
-- [ ] **W1** — Manifest sem `screenshots` para install prompt  
-      `app/manifest.ts` — adicionar array `screenshots` com 2 capturas (mobile + desktop) para melhorar o install prompt no Android.
+- [x] **W1** — Manifest sem `screenshots` para install prompt  
+      `app/manifest.ts` — array `screenshots` com mobile (540×720, `form_factor: narrow`) e desktop (1280×720, `form_factor: wide`); imagens geradas em `public/screenshots/`.
 
 ### Outros
 
