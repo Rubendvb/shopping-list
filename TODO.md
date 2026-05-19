@@ -134,6 +134,9 @@ Ordenado por prioridade dentro de cada categoria. Marcar com `[x]` ao concluir.
 - [x] **P5** — Sem `useDeferredValue` na busca do Comparador  
       `prices-client.tsx` — `const deferredSearch = useDeferredValue(search)` para não bloquear o input.
 
+- [x] **Testes** — Cobertura de testes para features implementadas  
+      `prices-slice.test.ts` — `cleanPriceHistory`; `use-share-list.test.ts` — share/clipboard paths e formato de texto; `emoji-color-picker.test.tsx` — render, aria-pressed, callbacks, preview; `mark-purchased-dialog.test.tsx` — corrigido asserções com 3º argumento `notes`.
+
 ### Store / Arquitetura
 
 - [x] **Z3** — `priceHistory` não tem limpeza automática (cap de 500 pode encher rápido)  
@@ -144,14 +147,14 @@ Ordenado por prioridade dentro de cada categoria. Marcar com `[x]` ao concluir.
 
 ### Refatoração
 
-- [ ] **R1** — `list-detail-client.tsx` com 500+ linhas  
-      Extrair: `useListActions` hook (toggle, delete, complete, share); componente `ItemList` (DndContext + cards).
+- [x] **R1** — `list-detail-client.tsx` com 500+ linhas  
+      `hooks/use-list-actions.ts` (toggle, delete, complete, duplicate, template, selection batch, print); `components/item-list.tsx` (DndContext + cards + store groups); `list-detail-client.tsx` reduzido de ~909 para ~330 linhas.
 
-- [ ] **R4** — Emoji pickers duplicados em Stores e Categories  
-      Extrair `<EmojiColorPicker>` como componente compartilhado em `components/ui/`.
+- [x] **R4** — Emoji pickers duplicados em Stores e Categories  
+      `components/ui/emoji-color-picker.tsx` com props `emoji`, `color`, `emojiOptions`, `previewName`; substituído em `stores-client.tsx` e `categories-client.tsx`.
 
-- [ ] **R2** — `shareList` inline no client component  
-      Extrair `useShareList(list, items)` como hook em `hooks/use-share-list.ts`.
+- [x] **R2** — `shareList` inline no client component  
+      `hooks/use-share-list.ts` — `useShareList(list, listItems, { sortBy, categories })` retorna `shareList`; preserva Web Share API + clipboard fallback.
 
 ### Drag & Drop
 

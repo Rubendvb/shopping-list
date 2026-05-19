@@ -1,24 +1,10 @@
 'use client'
-import { useState, useMemo, useRef, useLayoutEffect, useEffect } from 'react'
+import { useState, useMemo, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { useRouter } from 'next/navigation'
 import { notFound } from 'next/navigation'
 import { useShallow } from 'zustand/react/shallow'
-import {
-  DndContext,
-  closestCenter,
-  PointerSensor,
-  KeyboardSensor,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core'
+import { arrayMove } from '@dnd-kit/sortable'
 import type { DragEndEvent } from '@dnd-kit/core'
-import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-  arrayMove,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable'
 import {
   ArrowLeft,
   Pencil,
@@ -55,12 +41,13 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { formatCurrency, calcEstimated, calcActual } from '@/lib/utils'
-import { normalizeUnit, unitAbbr } from '@/lib/units'
 import { useAppStore } from '@/store/use-app-store'
 import { useMounted } from '@/hooks/use-mounted'
 import { toast } from '@/hooks/use-toast'
 import { useListFilters } from '@/hooks/use-list-filters'
 import type { SortMode, StatusFilter } from '@/hooks/use-list-filters'
+import { useListActions } from '@/hooks/use-list-actions'
+import { useShareList } from '@/hooks/use-share-list'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -72,22 +59,22 @@ import {
 import { Label } from '@/components/ui/label'
 import type { Item } from '@/types'
 import { BudgetCard } from './components/budget-card'
-import { SortableItemCard, priorityOrder } from './components/item-card'
+import { ItemList } from './components/item-list'
+import { priorityOrder } from './components/item-card'
 import { EditItemDialog } from './components/edit-item-dialog'
 import { EditListDialog } from './components/edit-list-dialog'
 import { AddItemForm } from './components/add-item-form'
 import { MarkPurchasedDialog } from './components/mark-purchased-dialog'
 
 export function ListDetailClient({ listId }: { listId: string }) {
-  const router = useRouter()
   const mounted = useMounted()
 
   const list = useAppStore((s) => s.lists.find((l) => l.id === listId))
   const listItems = useAppStore(useShallow((s) => s.items.filter((i) => i.listId === listId)))
   const categories = useAppStore((s) => s.categories)
   const stores = useAppStore((s) => s.stores)
+  const storeReorderItems = useAppStore((s) => s.reorderItems)
 
-  // Scope subscription to only product keys present in this list
   const listProductKeys = useMemo(
     () => new Set(listItems.map((i) => i.name.toLowerCase().trim())),
     [listItems]
@@ -95,24 +82,9 @@ export function ListDetailClient({ listId }: { listId: string }) {
   const productPrices = useAppStore(
     useShallow((s) => s.productPrices.filter((p) => listProductKeys.has(p.productKey)))
   )
-  const storeUpdateItem = useAppStore((s) => s.updateItem)
-  const storeDeleteItem = useAppStore((s) => s.deleteItem)
-  const storeAddItem = useAppStore((s) => s.addItem)
-  const storeCompleteList = useAppStore((s) => s.completeList)
-  const storeDuplicateList = useAppStore((s) => s.duplicateList)
-  const storeReorderItems = useAppStore((s) => s.reorderItems)
-  const storeSaveListAsTemplate = useAppStore((s) => s.saveListAsTemplate)
 
-  const savedScrollRef = useRef<number | null>(null)
-  const deletedItemRef = useRef<Item | null>(null)
-
-  // Restore scroll position after item reorder caused by toggle (runs before browser paint)
-  useLayoutEffect(() => {
-    if (savedScrollRef.current === null) return
-    document.querySelector('main')?.scrollTo({ top: savedScrollRef.current, behavior: 'instant' })
-    savedScrollRef.current = null
-  })
-
+  // ── filter state (persisted to sessionStorage) ────────────────────────────
+  const searchInputRef = useRef<HTMLInputElement>(null)
   const [search, setSearch] = useState(() => {
     if (typeof window === 'undefined') return ''
     try {
@@ -120,7 +92,6 @@ export function ListDetailClient({ listId }: { listId: string }) {
       return s ? (JSON.parse(s) as Record<string, string>).search ?? '' : ''
     } catch { return '' }
   })
-  const searchInputRef = useRef<HTMLInputElement>(null)
   const [filterCategory, setFilterCategory] = useState(() => {
     if (typeof window === 'undefined') return 'all'
     try {
@@ -150,8 +121,7 @@ export function ListDetailClient({ listId }: { listId: string }) {
     )
   }, [search, filterCategory, filterStatus, sortBy, listId])
 
-  // MC1 — lazy initializer reads sessionStorage on first client render; safe because the
-  // component returns a skeleton until mounted, so no SSR/hydration mismatch occurs.
+  // ── local UI state ─────────────────────────────────────────────────────────
   const [shoppingMode, setShoppingMode] = useState(
     () => typeof window !== 'undefined' && sessionStorage.getItem(`shopping-mode-${listId}`) === 'true'
   )
@@ -161,15 +131,10 @@ export function ListDetailClient({ listId }: { listId: string }) {
   const [confirmCompleteOpen, setConfirmCompleteOpen] = useState(false)
   const [editListOpen, setEditListOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<Item | null>(null)
-  const [pendingPurchaseItem, setPendingPurchaseItem] = useState<Item | null>(null)
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false)
   const [templateName, setTemplateName] = useState('')
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-  )
-
+  // ── derived ────────────────────────────────────────────────────────────────
   const { filtered, storeGroups } = useListFilters({
     items: listItems,
     categories,
@@ -180,6 +145,77 @@ export function ListDetailClient({ listId }: { listId: string }) {
     sortBy,
   })
 
+  // ── action hook ───────────────────────────────────────────────────────────
+  const actions = useListActions({ listId, listItems })
+
+  // ── share hook ────────────────────────────────────────────────────────────
+  const { shareList } = useShareList(list, listItems, { sortBy, categories })
+
+  // ── selection helpers ─────────────────────────────────────────────────────
+  function exitSelectionMode() {
+    setSelectionMode(false)
+    setSelectedItems(new Set())
+  }
+
+  function toggleSelection(itemId: string) {
+    setSelectedItems((prev) => {
+      const next = new Set(prev)
+      if (next.has(itemId)) next.delete(itemId)
+      else next.add(itemId)
+      return next
+    })
+  }
+
+  function selectAll() {
+    const pendingFiltered = filtered.filter((i) => !i.isPurchased)
+    const allSelected =
+      pendingFiltered.length > 0 && pendingFiltered.every((i) => selectedItems.has(i.id))
+    setSelectedItems(allSelected ? new Set() : new Set(pendingFiltered.map((i) => i.id)))
+  }
+
+  function toggleShoppingMode() {
+    setShoppingMode((v) => {
+      const next = !v
+      sessionStorage.setItem(`shopping-mode-${listId}`, String(next))
+      if (next) {
+        setSelectionMode(false)
+        setSelectedItems(new Set())
+      }
+      return next
+    })
+  }
+
+  // ── drag & drop ───────────────────────────────────────────────────────────
+  function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event
+    if (!over || active.id === over.id) return
+
+    const filtersActive = search || filterCategory !== 'all' || filterStatus !== 'all'
+    if (filtersActive) {
+      toast('Desative os filtros para reordenar os itens', 'destructive')
+      return
+    }
+
+    const oldIndex = filtered.findIndex((i) => i.id === active.id)
+    const newIndex = filtered.findIndex((i) => i.id === over.id)
+    if (oldIndex === -1 || newIndex === -1) return
+
+    const newFiltered = arrayMove(filtered, oldIndex, newIndex)
+
+    const allSorted = [...listItems].sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity))
+    const filteredIdSet = new Set(filtered.map((i) => i.id))
+    const positions = allSorted.reduce<number[]>((acc, item, idx) => {
+      if (filteredIdSet.has(item.id)) acc.push(idx)
+      return acc
+    }, [])
+
+    const newAll = [...allSorted]
+    positions.forEach((pos, i) => { newAll[pos] = newFiltered[i] })
+
+    storeReorderItems(listId, newAll.map((i) => i.id))
+  }
+
+  // ── skeleton / not found ──────────────────────────────────────────────────
   if (!mounted) return (
     <div className="space-y-6 pb-6">
       <div className="flex items-start gap-3">
@@ -226,249 +262,19 @@ export function ListDetailClient({ listId }: { listId: string }) {
   const actual = calcActual(listItems)
   const purchased = listItems.filter((i) => i.isPurchased).length
   const progress = listItems.length > 0 ? (purchased / listItems.length) * 100 : 0
-
-  function toggleItem(itemId: string, isPurchased: boolean) {
-    // When marking as purchased, prompt for actual price if none is set
-    if (isPurchased) {
-      const item = listItems.find((i) => i.id === itemId)
-      if (item && item.actualPrice === undefined) {
-        setPendingPurchaseItem(item)
-        return
-      }
-    }
-    savedScrollRef.current = document.querySelector('main')?.scrollTop ?? null
-    storeUpdateItem(itemId, { isPurchased })
-  }
-
-  function handleMarkPurchasedConfirm(itemId: string, actualPriceCents: number | undefined, notes?: string) {
-    setPendingPurchaseItem(null)
-    savedScrollRef.current = document.querySelector('main')?.scrollTop ?? null
-    storeUpdateItem(itemId, {
-      isPurchased: true,
-      ...(actualPriceCents !== undefined ? { actualPrice: actualPriceCents / 100 } : {}),
-      ...(notes !== undefined ? { notes } : {}),
-    })
-  }
-
-  function handlePrint() {
-    window.print()
-  }
-
-  // F2 — undo delete
-  function deleteItem(itemId: string) {
-    const item = listItems.find((i) => i.id === itemId)
-    savedScrollRef.current = document.querySelector('main')?.scrollTop ?? null
-    storeDeleteItem(itemId)
-    if (item) {
-      deletedItemRef.current = item
-      toast('Item removido', 'destructive', {
-        label: 'Desfazer',
-        onClick: () => {
-          const it = deletedItemRef.current
-          if (!it) return
-          storeAddItem({
-            listId: it.listId,
-            name: it.name,
-            quantity: it.quantity,
-            unit: it.unit,
-            estimatedPrice: it.estimatedPrice !== undefined ? it.estimatedPrice / 100 : undefined,
-            categoryId: it.categoryId,
-            storeId: it.storeId,
-            priority: it.priority,
-            notes: it.notes,
-          })
-          deletedItemRef.current = null
-        },
-      })
-    }
-  }
-
-  // MC1 — persist shopping mode to sessionStorage
-  function toggleShoppingMode() {
-    setShoppingMode((v) => {
-      const next = !v
-      sessionStorage.setItem(`shopping-mode-${listId}`, String(next))
-      if (next) {
-        setSelectionMode(false)
-        setSelectedItems(new Set())
-      }
-      return next
-    })
-  }
-
-  // L3 — mark all pending as purchased
-  function markAllAsPurchased() {
-    const pending = listItems.filter((i) => !i.isPurchased)
-    if (pending.length === 0) return
-    for (const item of pending) {
-      storeUpdateItem(item.id, { isPurchased: true })
-    }
-    toast(`${pending.length} ${pending.length === 1 ? 'item marcado' : 'itens marcados'} como comprado${pending.length === 1 ? '' : 's'}`, 'success')
-  }
-
-  // F1 — batch selection helpers
-  function exitSelectionMode() {
-    setSelectionMode(false)
-    setSelectedItems(new Set())
-  }
-
-  function toggleSelection(itemId: string) {
-    setSelectedItems((prev) => {
-      const next = new Set(prev)
-      if (next.has(itemId)) next.delete(itemId)
-      else next.add(itemId)
-      return next
-    })
-  }
-
-  function selectAll() {
-    const pendingFiltered = filtered.filter((i) => !i.isPurchased)
-    const allSelected =
-      pendingFiltered.length > 0 && pendingFiltered.every((i) => selectedItems.has(i.id))
-    setSelectedItems(allSelected ? new Set() : new Set(pendingFiltered.map((i) => i.id)))
-  }
-
-  function markSelectedAsPurchased() {
-    const toMark = [...selectedItems].filter((id) => {
-      const item = listItems.find((i) => i.id === id)
-      return item && !item.isPurchased
-    })
-    for (const id of toMark) {
-      storeUpdateItem(id, { isPurchased: true })
-    }
-    exitSelectionMode()
-    if (toMark.length > 0) {
-      toast(`${toMark.length} ${toMark.length === 1 ? 'item marcado' : 'itens marcados'} como comprado${toMark.length === 1 ? '' : 's'}`, 'success')
-    }
-  }
-
-  function deleteSelected() {
-    const toDelete = [...selectedItems]
-    for (const id of toDelete) {
-      storeDeleteItem(id)
-    }
-    exitSelectionMode()
-    toast(`${toDelete.length} ${toDelete.length === 1 ? 'item excluído' : 'itens excluídos'}`, 'destructive')
-  }
-
-  // F4 — save list as template
-  function handleSaveTemplate() {
-    storeSaveListAsTemplate(listId, templateName.trim())
-    setSaveTemplateOpen(false)
-    setTemplateName('')
-    toast('Template salvo!', 'success')
-  }
-
-  function executeCompleteList() {
-    storeCompleteList(listId)
-    toast('Lista concluída e salva no histórico!', 'success')
-  }
-
-  function handleDuplicateList() {
-    const newId = storeDuplicateList(listId)
-    toast('Lista duplicada', 'success')
-    router.push(`/dashboard/listas/${newId}`)
-  }
-
-  function handleDragEnd(event: DragEndEvent) {
-    const { active, over } = event
-    if (!over || active.id === over.id) return
-
-    const filtersActive = search || filterCategory !== 'all' || filterStatus !== 'all'
-    if (filtersActive) {
-      toast('Desative os filtros para reordenar os itens', 'destructive')
-      return
-    }
-
-    const oldIndex = filtered.findIndex((i) => i.id === active.id)
-    const newIndex = filtered.findIndex((i) => i.id === over.id)
-    if (oldIndex === -1 || newIndex === -1) return
-
-    const newFiltered = arrayMove(filtered, oldIndex, newIndex)
-
-    const allSorted = [...listItems].sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity))
-    const filteredIdSet = new Set(filtered.map((i) => i.id))
-    const positions = allSorted.reduce<number[]>((acc, item, idx) => {
-      if (filteredIdSet.has(item.id)) acc.push(idx)
-      return acc
-    }, [])
-
-    const newAll = [...allSorted]
-    positions.forEach((pos, i) => {
-      newAll[pos] = newFiltered[i]
-    })
-
-    storeReorderItems(listId, newAll.map((i) => i.id))
-  }
-
-  function buildShareText(): string {
-    if (!list) return ''
-    const d = new Date()
-    const day = String(d.getDate()).padStart(2, '0')
-    const month = String(d.getMonth() + 1).padStart(2, '0')
-    const header = `${list.name} - ${day}/${month}`
-
-    const sorted = [...listItems].sort((a, b) => {
-      if (sortBy === 'name') return a.name.localeCompare(b.name)
-      if (sortBy === 'category') {
-        const catA = categories.find((c) => c.id === a.categoryId)?.name ?? ''
-        const catB = categories.find((c) => c.id === b.categoryId)?.name ?? ''
-        return catA.localeCompare(catB)
-      }
-      if (a.isPurchased !== b.isPurchased) return a.isPurchased ? 1 : -1
-      return priorityOrder[a.priority] - priorityOrder[b.priority]
-    })
-
-    const lines = sorted.map((item) => {
-      const prefix = item.isPurchased ? '✓' : '□'
-      const unit = normalizeUnit(item.unit)
-      const qtyStr =
-        unit && unit !== 'UN'
-          ? `${item.quantity}${unitAbbr(unit)}`
-          : item.quantity !== 1
-            ? `${item.quantity}x`
-            : ''
-      const price = item.isPurchased
-        ? (item.actualPrice ?? item.estimatedPrice)
-        : item.estimatedPrice
-      const totalCents = price !== undefined ? Math.round(price * item.quantity) : undefined
-      const priceStr = totalCents !== undefined ? ` - ${formatCurrency(totalCents)}` : ''
-      const namePart = qtyStr ? `${item.name} ${qtyStr}` : item.name
-      return `${prefix} ${namePart}${priceStr}`
-    })
-
-    return [header, ...lines].join('\n')
-  }
-
-  async function shareList() {
-    if (!list) return
-    const text = buildShareText()
-    const nav = window.navigator
-
-    if ('share' in nav) {
-      try {
-        await nav.share({ title: list.name, text })
-        toast('Lista compartilhada!', 'success')
-      } catch (err) {
-        if (err instanceof Error && err.name !== 'AbortError') {
-          toast('Não foi possível compartilhar a lista', 'destructive')
-        }
-      }
-    } else {
-      try {
-        await window.navigator.clipboard.writeText(text)
-        toast('Lista copiada para a área de transferência', 'success')
-      } catch {
-        toast('Não foi possível compartilhar a lista', 'destructive')
-      }
-    }
-  }
+  const isDraggable = sortBy === 'manual' && !shoppingMode && !list.isCompleted && !selectionMode
 
   return (
     <div className={`space-y-6 ${(shoppingMode || list.isCompleted) && !selectionMode ? 'pb-6' : 'pb-24 md:pb-6'}`}>
       {/* Header */}
       <div className="flex items-start gap-3">
-        <Button variant="ghost" size="icon" onClick={() => router.push('/dashboard/listas')} className="print:hidden">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => history.back()}
+          className="print:hidden"
+          aria-label="Voltar"
+        >
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div className="flex-1 min-w-0">
@@ -502,13 +308,13 @@ export function ListDetailClient({ listId }: { listId: string }) {
                     <Pencil className="h-4 w-4" />
                   </Button>
                 )}
-                <Button variant="ghost" size="icon" onClick={handleDuplicateList} aria-label="Duplicar lista">
+                <Button variant="ghost" size="icon" onClick={actions.handleDuplicateList} aria-label="Duplicar lista">
                   <Copy className="h-4 w-4" />
                 </Button>
                 <Button variant="ghost" size="icon" onClick={shareList} aria-label="Compartilhar lista">
                   <Share2 className="h-4 w-4" />
                 </Button>
-                <Button variant="ghost" size="icon" onClick={handlePrint} aria-label="Imprimir lista">
+                <Button variant="ghost" size="icon" onClick={actions.handlePrint} aria-label="Imprimir lista">
                   <Printer className="h-4 w-4" />
                 </Button>
                 {!list.isCompleted && (
@@ -535,7 +341,7 @@ export function ListDetailClient({ listId }: { listId: string }) {
                       Editar lista
                     </DropdownMenuItem>
                   )}
-                  <DropdownMenuItem onClick={handleDuplicateList}>
+                  <DropdownMenuItem onClick={actions.handleDuplicateList}>
                     <Copy className="h-4 w-4" />
                     Duplicar lista
                   </DropdownMenuItem>
@@ -544,7 +350,7 @@ export function ListDetailClient({ listId }: { listId: string }) {
                     <Share2 className="h-4 w-4" />
                     Compartilhar
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={handlePrint}>
+                  <DropdownMenuItem onClick={actions.handlePrint}>
                     <Printer className="h-4 w-4" />
                     Imprimir
                   </DropdownMenuItem>
@@ -585,7 +391,7 @@ export function ListDetailClient({ listId }: { listId: string }) {
           </div>
           <Progress value={progress} />
           {listItems.some((i) => !i.isPurchased) && (
-            <Button variant="outline" size="sm" className="w-full" onClick={markAllAsPurchased}>
+            <Button variant="outline" size="sm" className="w-full" onClick={actions.markAllAsPurchased}>
               <CheckCircle2 className="h-4 w-4" />
               Marcar todos como comprado
             </Button>
@@ -688,98 +494,44 @@ export function ListDetailClient({ listId }: { listId: string }) {
       )}
 
       {/* Items list */}
-      <div className="space-y-2">
-        {filtered.length === 0 && (
-          <div className="text-center py-12 text-[var(--muted-foreground)]">
-            {listItems.length === 0
-              ? 'Adicione o primeiro item à lista'
-              : 'Nenhum item encontrado'}
-          </div>
-        )}
-
-        {storeGroups ? (
-          <div className="space-y-5">
-            {storeGroups.map(([gStoreId, groupItems]) => {
-              const store = stores.find((s) => s.id === gStoreId)
-              return (
-                <div key={gStoreId ?? 'no-store'} className="space-y-2">
-                  <div className="flex items-center gap-2 pb-1 border-b border-[var(--border)]">
-                    <span className="text-base">{store?.icon ?? '🏪'}</span>
-                    <span className="text-sm font-semibold">
-                      {store?.name ?? 'Sem loja'}
-                    </span>
-                    <Badge variant="secondary" className="text-xs ml-auto">
-                      {groupItems.length} ite{groupItems.length === 1 ? 'm' : 'ns'}
-                    </Badge>
-                  </div>
-                  {groupItems.map((item) => (
-                    <SortableItemCard
-                      key={item.id}
-                      item={item}
-                      isDraggable={false}
-                      shoppingMode={shoppingMode}
-                      isCompleted={!!list.isCompleted}
-                      selectionMode={selectionMode}
-                      isSelected={selectedItems.has(item.id)}
-                      categories={categories}
-                      stores={stores}
-                      productPrices={productPrices}
-                      onToggle={toggleItem}
-                      onEdit={setEditingItem}
-                      onDelete={deleteItem}
-                      onSelect={toggleSelection}
-                    />
-                  ))}
-                </div>
-              )
-            })}
-          </div>
-        ) : (
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-            <SortableContext items={filtered.map((i) => i.id)} strategy={verticalListSortingStrategy}>
-              {filtered.map((item) => (
-                <SortableItemCard
-                  key={item.id}
-                  item={item}
-                  isDraggable={sortBy === 'manual' && !shoppingMode && !list.isCompleted && !selectionMode}
-                  shoppingMode={shoppingMode}
-                  isCompleted={!!list.isCompleted}
-                  selectionMode={selectionMode}
-                  isSelected={selectedItems.has(item.id)}
-                  categories={categories}
-                  stores={stores}
-                  productPrices={productPrices}
-                  onToggle={toggleItem}
-                  onEdit={setEditingItem}
-                  onDelete={deleteItem}
-                  onSelect={toggleSelection}
-                />
-              ))}
-            </SortableContext>
-          </DndContext>
-        )}
-      </div>
+      <ItemList
+        listItems={listItems}
+        filtered={filtered}
+        storeGroups={storeGroups}
+        stores={stores}
+        categories={categories}
+        productPrices={productPrices}
+        isDraggable={isDraggable}
+        shoppingMode={shoppingMode}
+        isCompleted={!!list.isCompleted}
+        selectionMode={selectionMode}
+        selectedItems={selectedItems}
+        onDragEnd={handleDragEnd}
+        onToggle={actions.toggleItem}
+        onEdit={setEditingItem}
+        onDelete={actions.deleteItem}
+        onSelect={toggleSelection}
+      />
 
       {/* Mobile spacer */}
       {!list.isCompleted && !shoppingMode && !selectionMode && (
         <div className="h-24 md:hidden print:hidden" aria-hidden="true" />
       )}
 
-      {/* Add item form — hidden in selection mode to avoid FAB overlap */}
+      {/* Add item form */}
       {!list.isCompleted && !shoppingMode && !selectionMode && (
         <div className="print:hidden">
           <AddItemForm listId={listId} categories={categories} stores={stores} />
         </div>
       )}
 
-      {/* Mark as purchased dialog — prompts for actual price when none is set */}
+      {/* Dialogs */}
       <MarkPurchasedDialog
-        item={pendingPurchaseItem}
-        onConfirm={handleMarkPurchasedConfirm}
-        onCancel={() => setPendingPurchaseItem(null)}
+        item={actions.pendingPurchaseItem}
+        onConfirm={actions.handleMarkPurchasedConfirm}
+        onCancel={() => actions.setPendingPurchaseItem(null)}
       />
 
-      {/* Edit item dialog */}
       <EditItemDialog
         item={editingItem}
         categories={categories}
@@ -787,14 +539,12 @@ export function ListDetailClient({ listId }: { listId: string }) {
         onClose={() => setEditingItem(null)}
       />
 
-      {/* Edit list dialog */}
       <EditListDialog
         list={list}
         open={editListOpen}
         onOpenChange={setEditListOpen}
       />
 
-      {/* Complete list confirmation */}
       <ConfirmDialog
         open={confirmCompleteOpen}
         onOpenChange={setConfirmCompleteOpen}
@@ -806,10 +556,9 @@ export function ListDetailClient({ listId }: { listId: string }) {
         }
         confirmLabel="Concluir"
         variant={purchased === 0 ? 'destructive' : 'default'}
-        onConfirm={executeCompleteList}
+        onConfirm={actions.executeCompleteList}
       />
 
-      {/* F1 — batch delete confirmation */}
       <ConfirmDialog
         open={confirmBatchDeleteOpen}
         onOpenChange={setConfirmBatchDeleteOpen}
@@ -817,10 +566,9 @@ export function ListDetailClient({ listId }: { listId: string }) {
         description={`${selectedItems.size} ${selectedItems.size === 1 ? 'item será excluído' : 'itens serão excluídos'} permanentemente. Esta ação não pode ser desfeita.`}
         confirmLabel="Excluir"
         variant="destructive"
-        onConfirm={deleteSelected}
+        onConfirm={() => actions.deleteSelected(selectedItems, exitSelectionMode)}
       />
 
-      {/* F4 — save as template dialog */}
       <Dialog open={saveTemplateOpen} onOpenChange={setSaveTemplateOpen}>
         <DialogContent>
           <DialogHeader>
@@ -833,13 +581,23 @@ export function ListDetailClient({ listId }: { listId: string }) {
                 placeholder="Ex: Mercado semanal"
                 value={templateName}
                 onChange={(e) => setTemplateName(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSaveTemplate()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    actions.handleSaveTemplate(templateName)
+                    setSaveTemplateOpen(false)
+                    setTemplateName('')
+                  }
+                }}
                 autoFocus
               />
             </div>
             <Button
               className="w-full"
-              onClick={handleSaveTemplate}
+              onClick={() => {
+                actions.handleSaveTemplate(templateName)
+                setSaveTemplateOpen(false)
+                setTemplateName('')
+              }}
               disabled={!templateName.trim()}
             >
               Salvar template
@@ -848,7 +606,7 @@ export function ListDetailClient({ listId }: { listId: string }) {
         </DialogContent>
       </Dialog>
 
-      {/* F1 — floating batch action bar (portalled to body to escape overflow:hidden parent) */}
+      {/* Floating batch action bar */}
       {selectionMode && !shoppingMode && !list.isCompleted && mounted && createPortal(
         <div className="fixed bottom-0 left-0 right-0 md:left-64 z-50 bg-[var(--background)] border-t border-[var(--border)] shadow-lg">
           <div className="px-4 py-3 flex items-center gap-2">
@@ -861,11 +619,20 @@ export function ListDetailClient({ listId }: { listId: string }) {
                 ? 'Desmarcar'
                 : 'Todos'}
             </Button>
-            <Button size="sm" onClick={markSelectedAsPurchased} disabled={selectedItems.size === 0}>
+            <Button
+              size="sm"
+              onClick={() => actions.markSelectedAsPurchased(selectedItems, exitSelectionMode)}
+              disabled={selectedItems.size === 0}
+            >
               <CheckCircle2 className="h-4 w-4" />
               <span className="hidden sm:inline">Marcar</span>
             </Button>
-            <Button variant="destructive" size="sm" onClick={() => setConfirmBatchDeleteOpen(true)} disabled={selectedItems.size === 0}>
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => setConfirmBatchDeleteOpen(true)}
+              disabled={selectedItems.size === 0}
+            >
               <Trash2 className="h-4 w-4" />
               <span className="hidden sm:inline">Excluir</span>
             </Button>

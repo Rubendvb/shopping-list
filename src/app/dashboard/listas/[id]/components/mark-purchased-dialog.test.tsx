@@ -84,7 +84,7 @@ describe('MarkPurchasedDialog', () => {
     )
     await user.click(screen.getByRole('button', { name: /confirmar com preço/i }))
     expect(onConfirm).toHaveBeenCalledOnce()
-    expect(onConfirm).toHaveBeenCalledWith('item-1', 1000)
+    expect(onConfirm).toHaveBeenCalledWith('item-1', 1000, undefined)
   })
 
   it('clicking "Marcar sem preço" calls onConfirm with item id and undefined', async () => {
@@ -94,7 +94,7 @@ describe('MarkPurchasedDialog', () => {
     )
     await user.click(screen.getByRole('button', { name: /marcar sem preço/i }))
     expect(onConfirm).toHaveBeenCalledOnce()
-    expect(onConfirm).toHaveBeenCalledWith('item-1', undefined)
+    expect(onConfirm).toHaveBeenCalledWith('item-1', undefined, undefined)
   })
 
   it('clicking "Cancelar" calls onCancel and does not call onConfirm', async () => {
@@ -113,7 +113,7 @@ describe('MarkPurchasedDialog', () => {
     )
     fireEvent.keyDown(screen.getByPlaceholderText('R$ 0,00'), { key: 'Enter' })
     expect(onConfirm).toHaveBeenCalledOnce()
-    expect(onConfirm).toHaveBeenCalledWith('item-1', 750)
+    expect(onConfirm).toHaveBeenCalledWith('item-1', 750, undefined)
   })
 
   it('shows the estimated price hint when the user clears the price', async () => {

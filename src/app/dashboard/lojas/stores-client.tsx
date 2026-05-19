@@ -13,6 +13,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { useAppStore } from '@/store/use-app-store'
+import { EmojiColorPicker } from '@/components/ui/emoji-color-picker'
 import { useMounted } from '@/hooks/use-mounted'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/hooks/use-toast'
@@ -99,39 +100,14 @@ export function StoresClient() {
                   onKeyDown={(e) => e.key === 'Enter' && createStore()}
                 />
               </div>
-              <div className="space-y-2">
-                <Label>Ícone</Label>
-                <div className="flex flex-wrap gap-2">
-                  {EMOJI_SUGGESTIONS.map((e) => (
-                    <button
-                      key={e}
-                      onClick={() => setIcon(e)}
-                      className={`text-xl p-1.5 rounded border-2 transition-colors cursor-pointer ${
-                        icon === e ? 'border-[var(--primary)]' : 'border-[var(--border)]'
-                      }`}
-                    >
-                      {e}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label>Cor</Label>
-                <div className="flex items-center gap-3">
-                  <input
-                    type="color"
-                    value={color}
-                    onChange={(e) => setColor(e.target.value)}
-                    className="h-9 w-16 rounded cursor-pointer border border-[var(--border)]"
-                  />
-                  <span className="text-sm text-[var(--muted-foreground)]">{color}</span>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 p-3 rounded-lg bg-[var(--secondary)]">
-                <span className="text-2xl">{icon}</span>
-                <span className="font-medium">{name || 'Prévia'}</span>
-                <div className="h-3 w-3 rounded-full ml-auto" style={{ backgroundColor: color }} />
-              </div>
+              <EmojiColorPicker
+                emoji={icon}
+                color={color}
+                emojiOptions={EMOJI_SUGGESTIONS}
+                onEmojiChange={setIcon}
+                onColorChange={setColor}
+                previewName={name}
+              />
               <Button className="w-full" onClick={createStore} disabled={!name.trim()}>
                 Criar loja
               </Button>
