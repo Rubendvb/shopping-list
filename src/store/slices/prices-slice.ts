@@ -17,6 +17,8 @@ export interface PricesSlice {
   addProductPrice: (productName: string, storeId: string, priceCents: number) => boolean
   /** Removes a (productKey × storeId) entry from the global price table. */
   removeProductPrice: (productKey: string, storeId: string) => void
+  /** Removes priceHistory records older than `days` days. Returns count removed. */
+  cleanPriceHistory: (days: number) => number
 }
 
 export const createPricesSlice: StateCreator<AppStore, [], [], PricesSlice> = (set, get) => ({
@@ -76,5 +78,16 @@ export const createPricesSlice: StateCreator<AppStore, [], [], PricesSlice> = (s
         (p) => !(p.productKey === key && p.storeId === storeId)
       ),
     }))
+  },
+
+  cleanPriceHistory: (days) => {
+    const cutoff = new Date()
+    cutoff.setDate(cutoff.getDate() - days)
+    const cutoffISO = cutoff.toISOString()
+    const current = get().priceHistory
+    const kept = current.filter((r) => r.recordedAt >= cutoffISO)
+    const removed = current.length - kept.length
+    if (removed > 0) set({ priceHistory: kept })
+    return removed
   },
 })

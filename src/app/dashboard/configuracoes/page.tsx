@@ -1,10 +1,25 @@
 'use client'
-import { useRef, useState } from 'react'
-import { Download, Upload, AlertTriangle, HardDrive } from 'lucide-react'
+import { useRef, useState, useMemo } from 'react'
+import { Download, Upload, AlertTriangle, HardDrive, History, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { useAppStore } from '@/store/use-app-store'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Label } from '@/components/ui/label'
+import { useAppStore, STORE_VERSION } from '@/store/use-app-store'
+import { MAX_PRICE_HISTORY } from '@/store/helpers'
 import { useMounted } from '@/hooks/use-mounted'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/hooks/use-toast'
@@ -18,6 +33,7 @@ interface BackupFile {
   stores?: unknown[]
   priceHistory?: unknown[]
   productPrices?: unknown[]
+  schemaVersion?: number
 }
 
 function isValidBackup(data: unknown): data is BackupFile {
@@ -31,6 +47,13 @@ function isValidBackup(data: unknown): data is BackupFile {
   )
 }
 
+const CLEAN_DAY_OPTIONS = [
+  { value: 30, label: '30 dias' },
+  { value: 60, label: '60 dias' },
+  { value: 90, label: '90 dias' },
+  { value: 180, label: '180 dias' },
+]
+
 export default function ConfiguracoesPage() {
   const mounted = useMounted()
   const lists = useAppStore((s) => s.lists)
@@ -41,10 +64,21 @@ export default function ConfiguracoesPage() {
   const priceHistory = useAppStore((s) => s.priceHistory)
   const productPrices = useAppStore((s) => s.productPrices)
   const importData = useAppStore((s) => s.importData)
+  const cleanPriceHistory = useAppStore((s) => s.cleanPriceHistory)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [pendingImport, setPendingImport] = useState<BackupFile | null>(null)
   const [confirmImportOpen, setConfirmImportOpen] = useState(false)
+
+  const [cleanHistoryOpen, setCleanHistoryOpen] = useState(false)
+  const [cleanDays, setCleanDays] = useState(90)
+
+  const toRemoveCount = useMemo(() => {
+    const cutoff = new Date()
+    cutoff.setDate(cutoff.getDate() - cleanDays)
+    const cutoffISO = cutoff.toISOString()
+    return priceHistory.filter((r) => r.recordedAt < cutoffISO).length
+  }, [priceHistory, cleanDays])
 
   if (!mounted) return (
     <div className="space-y-6">
@@ -67,6 +101,7 @@ export default function ConfiguracoesPage() {
   function handleExport() {
     const data = {
       version: 2,
+      schemaVersion: STORE_VERSION,
       exportedAt: new Date().toISOString(),
       lists,
       items,
@@ -99,6 +134,12 @@ export default function ConfiguracoesPage() {
           toast('Arquivo inválido: estrutura não reconhecida', 'destructive')
           return
         }
+        if (parsed.schemaVersion && parsed.schemaVersion > STORE_VERSION) {
+          toast(
+            `Backup criado com uma versão mais nova (schema v${parsed.schemaVersion}). Alguns dados podem não ser importados corretamente.`,
+            'destructive'
+          )
+        }
         setPendingImport(parsed)
         setConfirmImportOpen(true)
       } catch {
@@ -123,6 +164,19 @@ export default function ConfiguracoesPage() {
     toast('Dados importados com sucesso', 'success')
   }
 
+  function executeCleanHistory() {
+    const removed = cleanPriceHistory(cleanDays)
+    setCleanHistoryOpen(false)
+    if (removed > 0) {
+      toast(
+        `${removed} ${removed === 1 ? 'registro removido' : 'registros removidos'} do histórico de preços`,
+        'success'
+      )
+    } else {
+      toast('Nenhum registro antigo encontrado', 'default')
+    }
+  }
+
   const storageRaw = localStorage.getItem('listafacil-storage') ?? ''
   const storageSizeBytes = new Blob([storageRaw]).size
   const storageSizeKB = storageSizeBytes / 1024
@@ -145,9 +199,15 @@ export default function ConfiguracoesPage() {
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">Configurações</h1>
 
+      {/* Backup & restore */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Backup e Restauração</CardTitle>
+          <CardTitle className="text-base flex items-center justify-between">
+            <span>Backup e Restauração</span>
+            <span className="text-xs font-normal text-[var(--muted-foreground)]">
+              Schema v{STORE_VERSION}
+            </span>
+          </CardTitle>
         </CardHeader>
         <CardContent className="space-y-6">
           {/* Current data summary */}
@@ -243,6 +303,54 @@ export default function ConfiguracoesPage() {
         </CardContent>
       </Card>
 
+      {/* Price history management */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Histórico de Preços</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between text-sm">
+            <div className="flex items-center gap-2 text-[var(--muted-foreground)]">
+              <History className="h-4 w-4" />
+              <span>
+                {priceHistory.length} {priceHistory.length === 1 ? 'registro' : 'registros'}
+                {' '}(cap: {MAX_PRICE_HISTORY})
+              </span>
+            </div>
+            <div className="w-32 bg-[var(--secondary)] rounded-full h-1.5 overflow-hidden">
+              <div
+                className={cn(
+                  'h-1.5 rounded-full transition-all',
+                  priceHistory.length / MAX_PRICE_HISTORY > 0.8 ? 'bg-orange-400' : 'bg-[var(--primary)]'
+                )}
+                style={{ width: `${Math.min((priceHistory.length / MAX_PRICE_HISTORY) * 100, 100)}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-start gap-4 rounded-lg border border-[var(--border)] p-4">
+            <Trash2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--muted-foreground)]" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium">Limpar histórico antigo</p>
+              <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
+                Remove registros antigos mantendo apenas os mais recentes.
+                Os preços atuais no Comparador não são afetados.
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              className="shrink-0"
+              onClick={() => setCleanHistoryOpen(true)}
+              disabled={priceHistory.length === 0}
+            >
+              Limpar
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Confirm import dialog */}
       <ConfirmDialog
         open={confirmImportOpen}
         onOpenChange={(open) => {
@@ -256,6 +364,64 @@ export default function ConfiguracoesPage() {
         variant="destructive"
         onConfirm={executeImport}
       />
+
+      {/* Clean price history dialog */}
+      <Dialog open={cleanHistoryOpen} onOpenChange={setCleanHistoryOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Limpar histórico antigo</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-5 mt-2">
+            <div className="space-y-1.5">
+              <Label>Manter registros dos últimos</Label>
+              <Select
+                value={String(cleanDays)}
+                onValueChange={(v) => setCleanDays(Number(v))}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CLEAN_DAY_OPTIONS.map((o) => (
+                    <SelectItem key={o.value} value={String(o.value)}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className={cn(
+              'rounded-lg p-3 text-sm text-center',
+              toRemoveCount > 0
+                ? 'bg-orange-50 dark:bg-orange-950 text-orange-700 dark:text-orange-300'
+                : 'bg-[var(--secondary)] text-[var(--muted-foreground)]'
+            )}>
+              {toRemoveCount > 0
+                ? `${toRemoveCount} ${toRemoveCount === 1 ? 'registro será removido' : 'registros serão removidos'}`
+                : 'Nenhum registro antigo para remover'}
+            </div>
+
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => setCleanHistoryOpen(false)}
+              >
+                Cancelar
+              </Button>
+              <Button
+                variant="destructive"
+                className="flex-1"
+                onClick={executeCleanHistory}
+                disabled={toRemoveCount === 0}
+              >
+                Remover {toRemoveCount > 0 ? toRemoveCount : ''}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

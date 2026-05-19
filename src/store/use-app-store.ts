@@ -27,6 +27,8 @@ interface PersistedState {
 
 // ─── store ───────────────────────────────────────────────────────────────────
 
+export const STORE_VERSION = 6
+
 export const useAppStore = create<AppStore>()(
   persist(
     (...a) => ({
@@ -52,7 +54,7 @@ export const useAppStore = create<AppStore>()(
     }),
     {
       name: 'listafacil-storage',
-      version: 6,
+      version: STORE_VERSION,
       migrate: (persisted, fromVersion) => {
         const state = persisted as PersistedState
         if (fromVersion < 1) {

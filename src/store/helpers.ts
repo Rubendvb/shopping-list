@@ -1,6 +1,6 @@
 import type { ProductPrice } from '@/types'
 
-export const MAX_PRICE_HISTORY = 500
+export const MAX_PRICE_HISTORY = 1000
 
 export function genId(): string {
   return typeof crypto !== 'undefined' ? crypto.randomUUID() : Math.random().toString(36).slice(2)
