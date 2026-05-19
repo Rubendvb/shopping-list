@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Plus, Trash2, Copy, ShoppingCart, CheckCircle, LayoutTemplate } from 'lucide-react'
@@ -47,6 +47,7 @@ export function ListsClient() {
   const duplicateList = useAppStore((s) => s.duplicateList)
 
   const [open, setOpen] = useState(false)
+  const nameInputRef = useRef<HTMLInputElement>(null)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [budget, setBudget] = useState<number | undefined>(undefined)
@@ -164,7 +165,7 @@ export function ListsClient() {
               Nova lista
             </Button>
           </DialogTrigger>
-          <DialogContent>
+          <DialogContent onOpenAutoFocus={(e) => { e.preventDefault(); nameInputRef.current?.focus() }}>
             <DialogHeader>
               <DialogTitle>Nova lista de compras</DialogTitle>
             </DialogHeader>
@@ -229,6 +230,7 @@ export function ListsClient() {
               <div className="space-y-2">
                 <Label>Nome da lista *</Label>
                 <Input
+                  ref={nameInputRef}
                   placeholder="Ex: Mercado semanal"
                   value={name}
                   onChange={(e) => setName(e.target.value)}

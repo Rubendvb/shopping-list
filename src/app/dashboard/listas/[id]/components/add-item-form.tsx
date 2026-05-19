@@ -240,6 +240,7 @@ export function AddItemForm({ listId, categories, stores }: AddItemFormProps) {
             <div className="space-y-1">
               <Label>Nome *</Label>
               <ItemNameInput
+                autoFocus
                 placeholder="Ex: Arroz"
                 value={name}
                 onChange={setName}

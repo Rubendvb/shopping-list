@@ -21,7 +21,7 @@ import { useAppStore } from '@/store/use-app-store'
 import { useShallow } from 'zustand/react/shallow'
 import { useMounted } from '@/hooks/use-mounted'
 import { toast } from '@/hooks/use-toast'
-import { formatCurrency, cn } from '@/lib/utils'
+import { formatCurrency, normalizeText, cn } from '@/lib/utils'
 import type { ProductPrice } from '@/types'
 
 function SparkLine({ values }: { values: number[] }) {
@@ -138,8 +138,8 @@ export function PricesClient() {
 
   const filtered = useMemo(() => {
     if (!deferredSearch.trim()) return groups
-    const q = deferredSearch.toLowerCase()
-    return groups.filter((g) => g.productName.toLowerCase().includes(q))
+    const q = normalizeText(deferredSearch)
+    return groups.filter((g) => normalizeText(g.productName).includes(q))
   }, [groups, deferredSearch])
 
   const availableStoresToAdd = useMemo(() => {
@@ -451,6 +451,7 @@ export function PricesClient() {
               <div className="space-y-1">
                 <Label>Novo preço (R$)</Label>
                 <CurrencyInput
+                  autoFocus
                   value={editPrice}
                   onChange={setEditPrice}
                 />
@@ -549,6 +550,7 @@ export function PricesClient() {
               <Label htmlFor="new-product-name">Nome do produto</Label>
               <Input
                 id="new-product-name"
+                autoFocus
                 placeholder="Ex: Arroz 5kg"
                 value={newProductName}
                 onChange={(e) => setNewProductName(e.target.value)}

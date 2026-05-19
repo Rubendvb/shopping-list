@@ -158,16 +158,16 @@ Ordenado por prioridade dentro de cada categoria. Marcar com `[x]` ao concluir.
 
 ### Drag & Drop
 
-- [ ] **D1** — Sem indicador visual de zona de drop durante drag  
-      `list-detail-client.tsx` — usar `DragOverlay` do `@dnd-kit/core` para ghost do item arrastado com opacity 50%.
+- [x] **D1** — Sem indicador visual de zona de drop durante drag  
+      `item-list.tsx` — `DragGhostCard` em `DragOverlay` com `opacity-50 rotate-1 shadow-2xl ring-2`; item original durante drag reduzido a `opacity-30` como placeholder.
 
-- [ ] **D2** — `DndContext` ativo mesmo fora do modo manual  
-      `list-detail-client.tsx` — desmontar `DndContext` quando `shoppingMode || sortBy !== 'manual'`.
+- [x] **D2** — `DndContext` ativo mesmo fora do modo manual  
+      `item-list.tsx` — `DndContext` + `SortableContext` só renderizam quando `isDraggable === true`; outros modos renderizam lista simples sem overhead de DnD.
 
 ### Acessibilidade
 
-- [ ] **A4** — Verificar gerenciamento de foco ao abrir dialogs  
-      Testar se `autoFocus` no `ItemNameInput` está funcionando; adicionar `initialFocus` ref se necessário.
+- [x] **A4** — Verificar gerenciamento de foco ao abrir dialogs  
+      `lists-client.tsx` — `onOpenAutoFocus` + `useRef` no Input de nome para sobrepor foco padrão do Radix (que ia para o SelectTrigger do template); `autoFocus` adicionado em `add-item-form.tsx` (mobile dialog), `stores-client.tsx`, `categories-client.tsx`, `prices-client.tsx` (edit price + new product).
 
 ### Visual / Microinterações
 
@@ -189,6 +189,9 @@ Ordenado por prioridade dentro de cada categoria. Marcar com `[x]` ao concluir.
       `app/manifest.ts` — adicionar array `screenshots` com 2 capturas (mobile + desktop) para melhorar o install prompt no Android.
 
 ### Outros
+
+- [x] **S4** — Busca não ignora acentos (ex: "cafe" não encontra "café")  
+      `lib/utils.ts` — `normalizeText()` com `NFD` + `\p{Diacritic}`; aplicado em `use-list-filters.ts`, `global-search.tsx`, `historico/page.tsx`, `prices-client.tsx` e `use-item-suggestions.ts`. `productKey` do store não alterado.
 
 - [ ] **B6** — Inputs de texto sem `maxLength`  
       Adicionar `maxLength={100}` em nomes; `maxLength={500}` em `notes`.

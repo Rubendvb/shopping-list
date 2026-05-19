@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { Item, Category, Store } from '@/types'
 import { priorityOrder } from '@/app/dashboard/listas/[id]/components/item-card'
+import { normalizeText } from '@/lib/utils'
 
 export type SortMode = 'priority' | 'name' | 'category' | 'store' | 'manual'
 export type StatusFilter = 'all' | 'pending' | 'purchased'
@@ -32,7 +33,7 @@ export function useListFilters({
   const filtered = useMemo(() => {
     return items
       .filter((item) => {
-        if (search && !item.name.toLowerCase().includes(search.toLowerCase())) return false
+        if (search && !normalizeText(item.name).includes(normalizeText(search))) return false
         if (filterCategory !== 'all' && item.categoryId !== filterCategory) return false
         if (filterStatus === 'purchased' && !item.isPurchased) return false
         if (filterStatus === 'pending' && item.isPurchased) return false

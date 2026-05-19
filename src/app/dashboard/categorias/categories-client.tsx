@@ -114,6 +114,7 @@ export function CategoriesClient() {
               <div className="space-y-2">
                 <Label>Nome *</Label>
                 <Input
+                  autoFocus
                   placeholder="Ex: Farmácia"
                   value={name}
                   onChange={(e) => setName(e.target.value)}

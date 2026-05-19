@@ -1,6 +1,6 @@
 'use client'
 import { useState, useMemo } from 'react'
-import { formatCurrency, cn } from '@/lib/utils'
+import { formatCurrency, normalizeText, cn } from '@/lib/utils'
 import { Card, CardContent } from '@/components/ui/card'
 import {
   History,
@@ -80,7 +80,7 @@ export default function HistoricoPage() {
 
   const filteredHistory = useMemo(() => {
     const cutoff = getPeriodCutoff(period)
-    const query = search.trim().toLowerCase()
+    const query = normalizeText(search.trim())
     return history.filter((h) => {
       if (cutoff) {
         try {
@@ -89,7 +89,7 @@ export default function HistoricoPage() {
           return false
         }
       }
-      if (query && !h.listName.toLowerCase().includes(query)) return false
+      if (query && !normalizeText(h.listName).includes(query)) return false
       return true
     })
   }, [history, period, search])

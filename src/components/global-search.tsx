@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store/use-app-store'
 import { useGlobalSearch } from '@/hooks/use-global-search'
-import { formatCurrency, cn } from '@/lib/utils'
+import { formatCurrency, normalizeText, cn } from '@/lib/utils'
 import { normalizeUnit, unitAbbr } from '@/lib/units'
 
 export function GlobalSearch() {
@@ -45,12 +45,12 @@ export function GlobalSearch() {
   }, [isOpen])
 
   const activeResults = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const q = normalizeText(query.trim())
     if (!q) return []
 
     const activeIds = new Set(activeLists.map((l) => l.id))
     const matching = items.filter(
-      (i) => activeIds.has(i.listId) && i.name.toLowerCase().includes(q)
+      (i) => activeIds.has(i.listId) && normalizeText(i.name).includes(q)
     )
 
     const grouped = new Map<string, typeof matching>()
@@ -66,12 +66,12 @@ export function GlobalSearch() {
 
   const completedResults = useMemo(() => {
     if (!includeCompleted) return []
-    const q = query.trim().toLowerCase()
+    const q = normalizeText(query.trim())
     if (!q) return []
 
     const completedIds = new Set(completedLists.map((l) => l.id))
     const matching = items.filter(
-      (i) => completedIds.has(i.listId) && i.name.toLowerCase().includes(q)
+      (i) => completedIds.has(i.listId) && normalizeText(i.name).includes(q)
     )
 
     const grouped = new Map<string, typeof matching>()

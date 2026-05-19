@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useAppStore } from '@/store/use-app-store'
 import { useShallow } from 'zustand/react/shallow'
 import { normalizeUnit } from '@/lib/units'
+import { normalizeText } from '@/lib/utils'
 import type { Unit } from '@/lib/units'
 
 export interface ItemSuggestion {
@@ -19,7 +20,7 @@ export function useItemSuggestions(query: string): ItemSuggestion[] {
   const items = useAppStore(useShallow((s) => s.items))
 
   return useMemo(() => {
-    const q = query.toLowerCase().trim()
+    const q = normalizeText(query.trim())
     if (q.length < 1) return []
 
     const map = new Map<string, ItemSuggestion>()
@@ -60,12 +61,13 @@ export function useItemSuggestions(query: string): ItemSuggestion[] {
       }
     }
 
-    // Split into prefix matches and contains matches
+    // Split into prefix matches and contains matches (accent-insensitive)
     const prefix: ItemSuggestion[] = []
     const contains: ItemSuggestion[] = []
     for (const s of map.values()) {
-      if (!s.productKey.includes(q)) continue
-      if (s.productKey.startsWith(q)) prefix.push(s)
+      const nk = normalizeText(s.productKey)
+      if (!nk.includes(q)) continue
+      if (nk.startsWith(q)) prefix.push(s)
       else contains.push(s)
     }
 

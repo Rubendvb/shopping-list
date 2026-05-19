@@ -94,6 +94,7 @@ export function StoresClient() {
               <div className="space-y-2">
                 <Label>Nome *</Label>
                 <Input
+                  autoFocus
                   placeholder="Ex: Supermercado X"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
