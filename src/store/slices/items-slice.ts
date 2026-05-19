@@ -202,6 +202,8 @@ export const createItemsSlice: StateCreator<AppStore, [], [], ItemsSlice> = (set
   },
 
   deleteItem: (id) => {
+    // priceHistory and productPrices are intentionally preserved — they are a global
+    // price repository decoupled from individual list items (used by the Price Comparator).
     set((s) => ({ items: s.items.filter((i) => i.id !== id) }))
   },
 

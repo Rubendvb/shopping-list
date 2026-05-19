@@ -28,14 +28,14 @@ Ordenado por prioridade dentro de cada categoria. Marcar com `[x]` ao concluir.
 
 ### Bugs
 
-- [ ] **B3** — Scroll pula ao deletar item (só está tratado no toggle)  
-  `list-detail-client.tsx` — aplicar `savedScrollRef` na função `deleteItem` igual ao `toggleItem`.
+- [x] **B3** — Scroll pula ao deletar item (só está tratado no toggle)  
+  `list-detail-client.tsx` — `savedScrollRef.current` salvo antes de chamar `storeDeleteItem`, igual ao `toggleItem`.
 
-- [ ] **B4** — Entradas de `priceHistory`/`productPrices` ficam orphan após deletar item  
-  `items-slice.ts` — avaliar se `deleteItem` deve limpar `productPrices` do produto (ou documentar que é comportamento intencional).
+- [x] **B4** — Entradas de `priceHistory`/`productPrices` ficam orphan após deletar item  
+  `items-slice.ts` — comportamento intencional documentado: `priceHistory` e `productPrices` são um repositório global desacoplado de itens individuais (usado pelo Comparador de Preços).
 
-- [ ] **B5** — Nome longo de lista quebra o header no mobile  
-  `list-detail-client.tsx` — adicionar `truncate max-w-[60vw]` no `<h1>` do header.
+- [x] **B5** — Nome longo de lista quebra o header no mobile  
+  `list-detail-client.tsx` — `min-w-0` no container `flex-1` + `truncate` no `<h1>` do header.
 
 ### Features
 

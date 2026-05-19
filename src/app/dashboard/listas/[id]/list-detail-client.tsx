@@ -212,6 +212,7 @@ export function ListDetailClient({ listId }: { listId: string }) {
   }
 
   function deleteItem(itemId: string) {
+    savedScrollRef.current = document.querySelector('main')?.scrollTop ?? null
     storeDeleteItem(itemId)
     toast('Item removido', 'destructive')
   }
@@ -328,9 +329,9 @@ export function ListDetailClient({ listId }: { listId: string }) {
         <Button variant="ghost" size="icon" onClick={() => router.push('/dashboard/listas')}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
-        <div className="flex-1">
+        <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold">{list.name}</h1>
+            <h1 className="text-2xl font-bold truncate">{list.name}</h1>
             {list.isCompleted && <Badge variant="success">Concluída</Badge>}
           </div>
           {list.description && (
