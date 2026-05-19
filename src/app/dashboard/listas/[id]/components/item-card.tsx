@@ -74,7 +74,7 @@ export const SortableItemCard = React.memo(function SortableItemCard({
     <div ref={setNodeRef} style={style} {...attributes}>
       <Card
         className={cn(
-          'transition-opacity group',
+          'transition-opacity group animate-in fade-in slide-in-from-top-2 duration-200 motion-reduce:animate-none',
           item.isPurchased && !selectionMode && 'opacity-60',
           isDragging && 'opacity-30',
           selectionMode && isSelected && 'ring-2 ring-[var(--primary)]'

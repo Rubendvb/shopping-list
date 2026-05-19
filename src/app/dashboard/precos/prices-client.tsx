@@ -1,7 +1,8 @@
 'use client'
 import { useState, useMemo, useRef, useDeferredValue } from 'react'
-import { Plus, Pencil, Trash2, TrendingDown, Search, X, ChevronDown } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import Link from 'next/link'
+import { Plus, Pencil, Trash2, TrendingDown, Search, X, ChevronDown, ShoppingCart, Tag, BarChart2 } from 'lucide-react'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent } from '@/components/ui/card'
@@ -246,13 +247,45 @@ export function PricesClient() {
 
       {groups.length === 0 ? (
         <Card>
-          <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-            <TrendingDown className="h-10 w-10 text-[var(--muted-foreground)] mb-4" />
-            <p className="font-medium mb-1">Nenhum preço registrado</p>
-            <p className="text-sm text-[var(--muted-foreground)] max-w-xs">
-              Adicione itens com loja e preço em qualquer lista, ou clique em{' '}
-              <strong>Novo produto</strong> para cadastrar direto aqui.
-            </p>
+          <CardContent className="flex flex-col items-center py-10 text-center space-y-6">
+            <div className="rounded-full bg-[var(--secondary)] p-4">
+              <TrendingDown className="h-8 w-8 text-[var(--muted-foreground)]" />
+            </div>
+            <div className="space-y-1">
+              <p className="font-semibold text-base">Nenhum preço registrado ainda</p>
+              <p className="text-sm text-[var(--muted-foreground)] max-w-xs">
+                O Comparador aprende automaticamente conforme você usa as listas.
+              </p>
+            </div>
+            <div className="text-left space-y-4 w-full max-w-xs">
+              {([
+                { icon: ShoppingCart, title: 'Abra uma lista de compras', desc: 'Selecione ou crie qualquer lista ativa' },
+                { icon: Tag, title: 'Adicione itens com loja e preço', desc: 'Preencha o preço estimado e selecione a loja' },
+                { icon: BarChart2, title: 'Compare e economize', desc: 'Os dados aparecem aqui automaticamente' },
+              ] as const).map(({ icon: Icon, title, desc }, i) => (
+                <div key={i} className="flex items-start gap-3">
+                  <div className="shrink-0 h-7 w-7 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center mt-0.5">
+                    <Icon className="h-3.5 w-3.5" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium">{title}</p>
+                    <p className="text-xs text-[var(--muted-foreground)]">{desc}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-2 flex-wrap justify-center">
+              <Link
+                href="/dashboard/listas"
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+              >
+                Ver listas
+              </Link>
+              <Button size="sm" onClick={openNewProduct}>
+                <Plus className="h-4 w-4 mr-1" />
+                Adicionar manualmente
+              </Button>
+            </div>
           </CardContent>
         </Card>
       ) : (

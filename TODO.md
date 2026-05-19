@@ -171,17 +171,17 @@ Ordenado por prioridade dentro de cada categoria. Marcar com `[x]` ao concluir.
 
 ### Visual / Microinterações
 
-- [ ] **U3** — Celebração ao marcar todos os itens como comprado  
-      `list-detail-client.tsx` — quando `purchased === listItems.length && listItems.length > 0`, mostrar banner/toast com ícone de troféu e botão "Concluir lista".
+- [x] **U3** — Celebração ao marcar todos os itens como comprado  
+      `list-detail-client.tsx` — banner verde com `Trophy` + botão "Concluir" aparece quando `purchased === listItems.length && listItems.length > 0 && !list.isCompleted`; `role="status" aria-live="polite"`; `animate-in slide-in-from-bottom-2`.
 
-- [ ] **U6** — Empty state do Comparador sem orientação para novos usuários  
-      `prices-client.tsx` — quando `productPrices.length === 0`, exibir empty state com instrução de como alimentar o Comparador.
+- [x] **U6** — Empty state do Comparador sem orientação para novos usuários  
+      `prices-client.tsx` — empty state com 3 passos ilustrados (ShoppingCart → Tag → BarChart2), CTAs "Ver listas" + "Adicionar manualmente".
 
-- [ ] **V1** — Sem animação de entrada ao adicionar item  
-      `item-card.tsx` — `animate-in fade-in slide-in-from-top-2 duration-200` ao montar.
+- [x] **V1** — Sem animação de entrada ao adicionar item  
+      `item-card.tsx` — `animate-in fade-in slide-in-from-top-2 duration-200 motion-reduce:animate-none` no `Card`.
 
-- [ ] **U4** — Ordenação padrão não persiste por lista  
-      `list-detail-client.tsx` — salvar `sortBy` em `localStorage` por `listId`.
+- [x] **U4** — Ordenação padrão não persiste por lista  
+      `list-detail-client.tsx` — `sortBy` lido e escrito em `localStorage` com chave `listafacil:sort:${listId}`; filtros temporários (search, category, status) continuam em `sessionStorage`.
 
 ### PWA
 

@@ -20,6 +20,7 @@ import {
   Trash2,
   LayoutTemplate,
   Printer,
+  Trophy,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -109,17 +110,20 @@ export function ListDetailClient({ listId }: { listId: string }) {
   const [sortBy, setSortBy] = useState<SortMode>(() => {
     if (typeof window === 'undefined') return 'priority'
     try {
-      const s = sessionStorage.getItem(`listafacil:list-filters:${listId}`)
-      return s ? ((JSON.parse(s) as Record<string, string>).sortBy ?? 'priority') as SortMode : 'priority'
+      return (localStorage.getItem(`listafacil:sort:${listId}`) as SortMode) || 'priority'
     } catch { return 'priority' }
   })
 
   useEffect(() => {
     sessionStorage.setItem(
       `listafacil:list-filters:${listId}`,
-      JSON.stringify({ search, filterCategory, filterStatus, sortBy })
+      JSON.stringify({ search, filterCategory, filterStatus })
     )
-  }, [search, filterCategory, filterStatus, sortBy, listId])
+  }, [search, filterCategory, filterStatus, listId])
+
+  useEffect(() => {
+    localStorage.setItem(`listafacil:sort:${listId}`, sortBy)
+  }, [sortBy, listId])
 
   // ── local UI state ─────────────────────────────────────────────────────────
   const [shoppingMode, setShoppingMode] = useState(
@@ -512,6 +516,34 @@ export function ListDetailClient({ listId }: { listId: string }) {
         onDelete={actions.deleteItem}
         onSelect={toggleSelection}
       />
+
+      {/* All-purchased celebration */}
+      {!list.isCompleted && purchased === listItems.length && listItems.length > 0 && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-green-500/40 bg-green-50 dark:bg-green-950/40 p-4 flex items-center gap-3 animate-in fade-in slide-in-from-bottom-2 duration-300 motion-reduce:animate-none print:hidden"
+        >
+          <Trophy className="h-6 w-6 text-green-600 dark:text-green-400 shrink-0" aria-hidden="true" />
+          <div className="flex-1 min-w-0">
+            <p className="font-semibold text-green-800 dark:text-green-300 text-sm">
+              Todos os itens comprados!
+            </p>
+            <p className="text-xs text-green-700 dark:text-green-400">
+              Pronto para finalizar a lista?
+            </p>
+          </div>
+          <Button
+            size="sm"
+            onClick={() => setConfirmCompleteOpen(true)}
+            className="shrink-0 bg-green-600 hover:bg-green-700 dark:bg-green-700 dark:hover:bg-green-600 text-white border-0"
+            aria-label="Concluir lista"
+          >
+            <CheckCircle2 className="h-4 w-4" />
+            <span className="hidden sm:inline ml-1.5">Concluir</span>
+          </Button>
+        </div>
+      )}
 
       {/* Mobile spacer */}
       {!list.isCompleted && !shoppingMode && !selectionMode && (
