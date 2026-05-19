@@ -16,7 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { BarChart3, Lightbulb, Plus, ShoppingCart, Calendar } from 'lucide-react'
+import { BarChart3, Lightbulb, Plus, ShoppingCart, Calendar, TrendingDown } from 'lucide-react'
 import { useShallow } from 'zustand/react/shallow'
 import { useAppStore } from '@/store/use-app-store'
 import { useMounted } from '@/hooks/use-mounted'
@@ -40,6 +40,8 @@ export default function EstatisticasPage() {
   const [period, setPeriod] = useState<Period>('all')
   const [dialogItem, setDialogItem] = useState<TopItem | null>(null)
   const [selectedListId, setSelectedListId] = useState('')
+  const [addAllDialogOpen, setAddAllDialogOpen] = useState(false)
+  const [addAllListId, setAddAllListId] = useState('')
 
   const {
     hasData,
@@ -54,6 +56,7 @@ export default function EstatisticasPage() {
     monthlyData,
     maxMonthly,
     activeLists,
+    totalSavings,
   } = useStatistics(period)
 
   if (!mounted) return (
@@ -121,6 +124,35 @@ export default function EstatisticasPage() {
     setSelectedListId('')
   }
 
+  function openAddAllDialog() {
+    setAddAllListId(activeLists[0]?.id ?? '')
+    setAddAllDialogOpen(true)
+  }
+
+  function confirmAddAll() {
+    if (!addAllListId) return
+    const listName = lists.find((l) => l.id === addAllListId)?.name ?? ''
+    let added = 0
+    let skipped = 0
+    for (const item of suggestions) {
+      const categoryId = item.category
+        ? categories.find((c) => c.name === item.category)?.id
+        : undefined
+      const ok = addItem({ listId: addAllListId, name: item.name, quantity: 1, categoryId, priority: 'MEDIUM' })
+      if (ok) added++
+      else skipped++
+    }
+    const msg =
+      added > 0
+        ? skipped > 0
+          ? `${added} adicionado${added !== 1 ? 's' : ''}, ${skipped} já existia${skipped !== 1 ? 'm' : ''} em ${listName}`
+          : `${added} ite${added !== 1 ? 'ns adicionados' : 'm adicionado'} em ${listName}`
+        : `Todos os itens já existem em ${listName}`
+    toast(msg, added > 0 ? 'success' : 'default')
+    setAddAllDialogOpen(false)
+    setAddAllListId('')
+  }
+
   return (
     <div className="space-y-8">
       {/* Header */}
@@ -183,6 +215,24 @@ export default function EstatisticasPage() {
               </CardContent>
             </Card>
           </div>
+
+          {/* Savings card — only shown when comparator data exists */}
+          {totalSavings > 0 && (
+            <Card className="border-green-200 dark:border-green-900">
+              <CardContent className="p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-[var(--muted-foreground)]">Economia estimada pelo Comparador</p>
+                  <p className="text-xl font-bold mt-1 text-green-600 dark:text-green-400">
+                    {formatCurrency(Math.round(totalSavings))}
+                  </p>
+                  <p className="text-xs text-[var(--muted-foreground)] mt-0.5">
+                    com base nos menores preços disponíveis na época
+                  </p>
+                </div>
+                <TrendingDown className="h-8 w-8 text-green-500/40 shrink-0" />
+              </CardContent>
+            </Card>
+          )}
 
           <div className="grid gap-6 lg:grid-cols-2">
             <Card>
@@ -260,6 +310,17 @@ export default function EstatisticasPage() {
                 <CardTitle className="text-base flex items-center gap-2">
                   <Lightbulb className="h-4 w-4 text-yellow-500" />
                   Sugestões inteligentes
+                  {activeLists.length > 0 && suggestions.length > 0 && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="ml-auto h-7 px-2 text-xs"
+                      onClick={openAddAllDialog}
+                    >
+                      <Plus className="h-3 w-3" />
+                      Adicionar todos
+                    </Button>
+                  )}
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -287,6 +348,49 @@ export default function EstatisticasPage() {
           </div>
         </>
       )}
+
+      {/* Add-all-to-list dialog (L1) */}
+      <Dialog open={addAllDialogOpen} onOpenChange={setAddAllDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Adicionar sugestões à lista</DialogTitle>
+          </DialogHeader>
+          {activeLists.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 py-6 text-center">
+              <ShoppingCart className="h-10 w-10 text-[var(--muted-foreground)]" />
+              <p className="text-sm text-[var(--muted-foreground)]">
+                Nenhuma lista ativa. Crie uma lista primeiro.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4 mt-2">
+              <p className="text-sm">
+                Adicionando <span className="font-semibold">{suggestions.length} sugestões</span> em:
+              </p>
+              <Select value={addAllListId} onValueChange={setAddAllListId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Escolha a lista" />
+                </SelectTrigger>
+                <SelectContent>
+                  {activeLists.map((l) => (
+                    <SelectItem key={l.id} value={l.id}>
+                      {l.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="flex gap-2">
+                <Button variant="outline" className="flex-1" onClick={() => setAddAllDialogOpen(false)}>
+                  Cancelar
+                </Button>
+                <Button className="flex-1" onClick={confirmAddAll} disabled={!addAllListId}>
+                  Adicionar todos
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Add-to-list dialog */}
       <Dialog open={!!dialogItem} onOpenChange={(open) => !open && setDialogItem(null)}>

@@ -82,3 +82,20 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans), Arial, sans-serif;
 }
+
+@media print {
+  /* Hide sidebar and all fixed-position UI chrome */
+  aside { display: none !important; }
+  .fixed { display: none !important; }
+
+  /* Unconstrain app shell so all list content paginates */
+  html, body { height: auto !important; overflow: visible !important; }
+  .h-screen { height: auto !important; }
+  .overflow-hidden { overflow: visible !important; }
+  .overflow-y-auto, .overflow-x-hidden { overflow: visible !important; }
+  main { overflow: visible !important; height: auto !important; }
+  main > div { padding: 16px !important; max-width: 100% !important; padding-top: 0 !important; }
+
+  /* Remove decorative shadows */
+  * { box-shadow: none !important; }
+}

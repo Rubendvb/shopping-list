@@ -24,6 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Checkbox } from '@/components/ui/checkbox'
 import { formatCurrency, calcEstimated } from '@/lib/utils'
 import { CurrencyInput } from '@/components/ui/currency-input'
 import { useAppStore } from '@/store/use-app-store'
@@ -52,6 +53,8 @@ export function ListsClient() {
   const [selectedTemplateId, setSelectedTemplateId] = useState('')
   const [filter, setFilter] = useState<'all' | 'active' | 'completed'>('active')
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [duplicateDialogId, setDuplicateDialogId] = useState<string | null>(null)
+  const [clearPrices, setClearPrices] = useState(false)
 
   const allTemplates = [...userTemplates, ...TEMPLATES]
   const selectedTemplate = allTemplates.find((t) => t.id === selectedTemplateId) ?? null
@@ -126,8 +129,16 @@ export function ListsClient() {
 
   function handleDuplicateList(id: string, e: React.MouseEvent) {
     e.preventDefault()
-    const newId = duplicateList(id)
+    setClearPrices(false)
+    setDuplicateDialogId(id)
+  }
+
+  function confirmDuplicateList() {
+    if (!duplicateDialogId) return
+    const newId = duplicateList(duplicateDialogId, clearPrices)
     toast('Lista duplicada', 'success')
+    setDuplicateDialogId(null)
+    setClearPrices(false)
     router.push(`/dashboard/listas/${newId}`)
   }
 
@@ -352,6 +363,40 @@ export function ListsClient() {
         confirmLabel="Excluir"
         onConfirm={confirmDeleteList}
       />
+
+      {/* L2 — Duplicate list dialog with optional price clearing */}
+      <Dialog open={!!duplicateDialogId} onOpenChange={(open) => !open && setDuplicateDialogId(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Duplicar lista</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 mt-2">
+            <label className="flex items-start gap-3 cursor-pointer">
+              <Checkbox
+                id="clear-prices"
+                checked={clearPrices}
+                onCheckedChange={(v) => setClearPrices(v === true)}
+                className="mt-0.5"
+              />
+              <div>
+                <p className="text-sm font-medium">Limpar preços</p>
+                <p className="text-xs text-[var(--muted-foreground)]">
+                  Remove preços estimados dos itens duplicados
+                </p>
+              </div>
+            </label>
+            <div className="flex gap-2">
+              <Button variant="outline" className="flex-1" onClick={() => setDuplicateDialogId(null)}>
+                Cancelar
+              </Button>
+              <Button className="flex-1" onClick={confirmDuplicateList}>
+                <Copy className="h-4 w-4" />
+                Duplicar
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

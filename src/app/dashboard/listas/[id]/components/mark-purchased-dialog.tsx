@@ -10,32 +10,34 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import { Input } from '@/components/ui/input'
 import { CurrencyInput } from '@/components/ui/currency-input'
 import { formatCurrency } from '@/lib/utils'
 import type { Item } from '@/types'
 
 interface MarkPurchasedDialogProps {
   item: Item | null
-  onConfirm: (itemId: string, actualPriceCents: number | undefined) => void
+  onConfirm: (itemId: string, actualPriceCents: number | undefined, notes?: string) => void
   onCancel: () => void
 }
 
 export function MarkPurchasedDialog({ item, onConfirm, onCancel }: MarkPurchasedDialogProps) {
   const [price, setPrice] = useState<number | undefined>(item?.estimatedPrice)
+  const [notes, setNotes] = useState<string>(item?.notes ?? '')
 
-  // Reset price to the item's estimated price whenever a new item is shown
   useEffect(() => {
     setPrice(item?.estimatedPrice)
-  }, [item?.id, item?.estimatedPrice])
+    setNotes(item?.notes ?? '')
+  }, [item?.id, item?.estimatedPrice, item?.notes])
 
   if (!item) return null
 
   function handleConfirm() {
-    onConfirm(item!.id, price)
+    onConfirm(item!.id, price, notes.trim() || undefined)
   }
 
   function handleSkip() {
-    onConfirm(item!.id, undefined)
+    onConfirm(item!.id, undefined, notes.trim() || undefined)
   }
 
   return (
@@ -52,20 +54,31 @@ export function MarkPurchasedDialog({ item, onConfirm, onCancel }: MarkPurchased
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-1">
-          <Label htmlFor="actual-price">Preço pago (R$)</Label>
-          <CurrencyInput
-            id="actual-price"
-            autoFocus
-            value={price}
-            onChange={setPrice}
-            onKeyDown={(e) => e.key === 'Enter' && handleConfirm()}
-          />
-          {item.estimatedPrice && price !== item.estimatedPrice && (
-            <p className="text-xs text-[var(--muted-foreground)]">
-              Estimado: {formatCurrency(item.estimatedPrice)}
-            </p>
-          )}
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <Label htmlFor="actual-price">Preço pago (R$)</Label>
+            <CurrencyInput
+              id="actual-price"
+              autoFocus
+              value={price}
+              onChange={setPrice}
+              onKeyDown={(e) => e.key === 'Enter' && handleConfirm()}
+            />
+            {item.estimatedPrice && price !== item.estimatedPrice && (
+              <p className="text-xs text-[var(--muted-foreground)]">
+                Estimado: {formatCurrency(item.estimatedPrice)}
+              </p>
+            )}
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="purchase-notes">Observação (opcional)</Label>
+            <Input
+              id="purchase-notes"
+              placeholder="Ex: comprei o menor"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </div>
         </div>
 
         <div className="flex flex-col gap-2">

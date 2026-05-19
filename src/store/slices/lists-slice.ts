@@ -23,7 +23,7 @@ export interface ListsSlice {
   ) => void
   deleteList: (id: string) => void
   completeList: (id: string) => void
-  duplicateList: (id: string) => string
+  duplicateList: (id: string, clearPrices?: boolean) => string
   deleteHistory: (id: string) => void
   saveListAsTemplate: (listId: string, name: string) => void
   deleteUserTemplate: (id: string) => void
@@ -78,7 +78,7 @@ export const createListsSlice: StateCreator<AppStore, [], [], ListsSlice> = (set
     }))
   },
 
-  duplicateList: (id) => {
+  duplicateList: (id, clearPrices = false) => {
     const { lists, items } = get()
     const source = lists.find((l) => l.id === id)
     if (!source) return id
@@ -101,6 +101,7 @@ export const createListsSlice: StateCreator<AppStore, [], [], ListsSlice> = (set
         listId: newListId,
         isPurchased: false,
         actualPrice: undefined as number | undefined,
+        estimatedPrice: clearPrices ? (undefined as number | undefined) : item.estimatedPrice,
         createdAt: t,
         updatedAt: t,
       }))

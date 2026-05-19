@@ -33,6 +33,7 @@ import {
   ListChecks,
   Trash2,
   LayoutTemplate,
+  Printer,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -256,13 +257,18 @@ export function ListDetailClient({ listId }: { listId: string }) {
     storeUpdateItem(itemId, { isPurchased })
   }
 
-  function handleMarkPurchasedConfirm(itemId: string, actualPriceCents: number | undefined) {
+  function handleMarkPurchasedConfirm(itemId: string, actualPriceCents: number | undefined, notes?: string) {
     setPendingPurchaseItem(null)
     savedScrollRef.current = document.querySelector('main')?.scrollTop ?? null
     storeUpdateItem(itemId, {
       isPurchased: true,
       ...(actualPriceCents !== undefined ? { actualPrice: actualPriceCents / 100 } : {}),
+      ...(notes !== undefined ? { notes } : {}),
     })
+  }
+
+  function handlePrint() {
+    window.print()
   }
 
   // F2 — undo delete
@@ -479,7 +485,7 @@ export function ListDetailClient({ listId }: { listId: string }) {
     <div className={`space-y-6 ${(shoppingMode || list.isCompleted) && !selectionMode ? 'pb-6' : 'pb-24 md:pb-6'}`}>
       {/* Header */}
       <div className="flex items-start gap-3">
-        <Button variant="ghost" size="icon" onClick={() => router.push('/dashboard/listas')}>
+        <Button variant="ghost" size="icon" onClick={() => router.push('/dashboard/listas')} className="print:hidden">
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div className="flex-1 min-w-0">
@@ -491,7 +497,7 @@ export function ListDetailClient({ listId }: { listId: string }) {
             <p className="text-[var(--muted-foreground)] text-sm mt-1">{list.description}</p>
           )}
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 print:hidden">
           {!list.isCompleted && (
             <Button
               variant={shoppingMode ? 'default' : 'outline'}
@@ -518,6 +524,9 @@ export function ListDetailClient({ listId }: { listId: string }) {
                 </Button>
                 <Button variant="ghost" size="icon" onClick={shareList} aria-label="Compartilhar lista">
                   <Share2 className="h-4 w-4" />
+                </Button>
+                <Button variant="ghost" size="icon" onClick={handlePrint} aria-label="Imprimir lista">
+                  <Printer className="h-4 w-4" />
                 </Button>
                 {!list.isCompleted && (
                   <Button
@@ -552,6 +561,10 @@ export function ListDetailClient({ listId }: { listId: string }) {
                     <Share2 className="h-4 w-4" />
                     Compartilhar
                   </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handlePrint}>
+                    <Printer className="h-4 w-4" />
+                    Imprimir
+                  </DropdownMenuItem>
                   {!list.isCompleted && (
                     <>
                       <DropdownMenuSeparator />
@@ -582,7 +595,7 @@ export function ListDetailClient({ listId }: { listId: string }) {
 
       {/* Shopping mode progress bar */}
       {shoppingMode && (
-        <div className="space-y-2">
+        <div className="space-y-2 print:hidden">
           <div className="flex justify-between text-sm text-[var(--muted-foreground)]">
             <span>{purchased}/{listItems.length} itens</span>
             <span>{Math.round(progress)}%</span>
@@ -599,19 +612,28 @@ export function ListDetailClient({ listId }: { listId: string }) {
 
       {/* Budget card */}
       {!shoppingMode && (
-        <BudgetCard
-          list={list}
-          estimated={estimated}
-          actual={actual}
-          purchased={purchased}
-          total={listItems.length}
-          progress={progress}
-        />
+        <div className="print:hidden">
+          <BudgetCard
+            list={list}
+            estimated={estimated}
+            actual={actual}
+            purchased={purchased}
+            total={listItems.length}
+            progress={progress}
+          />
+        </div>
       )}
+
+      {/* Print-only summary */}
+      <div className="hidden print:flex justify-between text-sm border-b border-[var(--border)] pb-2">
+        <span>{purchased}/{listItems.length} itens comprados</span>
+        {actual > 0 && <span className="font-medium">Total pago: {formatCurrency(Math.round(actual))}</span>}
+        {actual === 0 && estimated > 0 && <span className="font-medium">Estimado: {formatCurrency(Math.round(estimated))}</span>}
+      </div>
 
       {/* Filters */}
       {!shoppingMode && (
-        <div className="flex flex-wrap gap-2 items-center">
+        <div className="flex flex-wrap gap-2 items-center print:hidden">
           <div className="relative flex-1 min-w-40">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--muted-foreground)] pointer-events-none" />
             <Input
@@ -767,12 +789,14 @@ export function ListDetailClient({ listId }: { listId: string }) {
 
       {/* Mobile spacer */}
       {!list.isCompleted && !shoppingMode && !selectionMode && (
-        <div className="h-24 md:hidden" aria-hidden="true" />
+        <div className="h-24 md:hidden print:hidden" aria-hidden="true" />
       )}
 
       {/* Add item form — hidden in selection mode to avoid FAB overlap */}
       {!list.isCompleted && !shoppingMode && !selectionMode && (
-        <AddItemForm listId={listId} categories={categories} stores={stores} />
+        <div className="print:hidden">
+          <AddItemForm listId={listId} categories={categories} stores={stores} />
+        </div>
       )}
 
       {/* Mark as purchased dialog — prompts for actual price when none is set */}

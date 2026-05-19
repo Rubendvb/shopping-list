@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useAppStore } from '@/store/use-app-store'
 import { useShallow } from 'zustand/react/shallow'
-import type { ItemSummary } from '@/types'
+import type { ItemSummary, PriceRecord } from '@/types'
 
 export const periodOptions = [
   { value: 'last-month', label: 'Último mês' },
@@ -42,6 +42,7 @@ export interface StatisticsResult {
   maxMonthly: number
   hasData: boolean
   activeLists: ReturnType<typeof useAppStore.getState>['lists']
+  totalSavings: number
 }
 
 export function getPeriodCutoff(period: Period): Date | null {
@@ -69,6 +70,7 @@ function getMonthsInPeriod(period: Period): string[] | null {
 
 export function useStatistics(period: Period): StatisticsResult {
   const history = useAppStore((s) => s.history)
+  const priceHistory = useAppStore((s) => s.priceHistory)
   const activeLists = useAppStore(useShallow((s) => s.lists.filter((l) => !l.isCompleted)))
 
   const filteredHistory = useMemo(() => {
@@ -135,8 +137,34 @@ export function useStatistics(period: Period): StatisticsResult {
     }
     const maxMonthly = Math.max(...monthlyData.map((m) => m.total), 1)
 
-    return { totalSpent, avgPerList, categoryStats, topItems, suggestions, maxCategory, monthlyData, maxMonthly }
-  }, [filteredHistory, period])
+    // Pre-group priceHistory by productKey for O(1) lookup
+    const pricesByProduct = new Map<string, Pick<PriceRecord, 'price' | 'recordedAt'>[]>()
+    for (const r of priceHistory) {
+      const bucket = pricesByProduct.get(r.productKey)
+      if (bucket) bucket.push({ price: r.price, recordedAt: r.recordedAt })
+      else pricesByProduct.set(r.productKey, [{ price: r.price, recordedAt: r.recordedAt }])
+    }
+
+    // Savings = sum of (actualPrice - cheapest available price at purchase time) × quantity
+    let totalSavings = 0
+    for (const h of filteredHistory) {
+      for (const item of h.itemsSummary as ItemSummary[]) {
+        if (!item.isPurchased || item.actualPrice === undefined) continue
+        const productKey = item.name.toLowerCase().trim()
+        const records = pricesByProduct.get(productKey)
+        if (!records) continue
+        const pricesAtTime = records
+          .filter((r) => r.recordedAt <= h.completedAt)
+          .map((r) => r.price)
+        if (pricesAtTime.length === 0) continue
+        const minPrice = Math.min(...pricesAtTime)
+        const diff = item.actualPrice - minPrice
+        if (diff > 0) totalSavings += diff * item.quantity
+      }
+    }
+
+    return { totalSpent, avgPerList, categoryStats, topItems, suggestions, maxCategory, monthlyData, maxMonthly, totalSavings }
+  }, [filteredHistory, period, priceHistory])
 
   return {
     filteredHistory,

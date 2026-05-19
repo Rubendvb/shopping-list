@@ -100,20 +100,20 @@ Ordenado por prioridade dentro de cada categoria. Marcar com `[x]` ao concluir.
 
 ### Features
 
-- [ ] **F3** — Campo de nota rápida no `MarkPurchasedDialog` (modo compras)  
-  `mark-purchased-dialog.tsx` — adicionar `<Input>` opcional para `notes`; passar para `updateItem` ao confirmar.
+- [x] **F3** — Campo de nota rápida no `MarkPurchasedDialog` (modo compras)  
+  `mark-purchased-dialog.tsx` — `<Input>` opcional para `notes` pré-preenchido com nota atual; `handleConfirm`/`handleSkip` passam `notes.trim() || undefined` para `onConfirm`; `handleMarkPurchasedConfirm` em `list-detail-client.tsx` repassa via `updateItem`.
 
-- [ ] **F5** — Exportar lista para impressão (CSS `@media print`)  
-  `list-detail-client.tsx` — botão "Imprimir" no menu ⋯; `window.print()` com stylesheet de impressão que esconde sidebar e formata a lista.
+- [x] **F5** — Exportar lista para impressão (CSS `@media print`)  
+  `globals.css` — `@media print` oculta `aside`, `.fixed`, libera overflow do app shell; `list-detail-client.tsx` — botão `Printer` no menu ⋯ e inline desktop; `print:hidden` nos filtros, budget card, forms e ações; `hidden print:flex` com resumo de itens/total.
 
-- [ ] **F7** — Estatística de economia acumulada pelo Comparador  
-  `use-statistics.ts` — cruzar `priceHistory` com histórico de compras; calcular diferença entre preço pago e menor preço disponível na época; exibir "R$ X economizado" nas Estatísticas.
+- [x] **F7** — Estatística de economia acumulada pelo Comparador  
+  `use-statistics.ts` — agrupa `priceHistory` por `productKey` em Map; para cada item comprado com `actualPrice`, filtra registros até `completedAt`, pega `Math.min` e acumula diferença positiva × quantidade; `totalSavings` exposto em `StatisticsResult`; card verde com `TrendingDown` em `estatisticas/page.tsx` (visível só quando > 0).
 
-- [ ] **L1** — "Adicionar todos os sugeridos" nas Estatísticas  
-  `estatisticas/page.tsx` — botão "Adicionar todos à lista" abre `Select` de lista-destino e chama `addItem` em loop para os top 5 itens sugeridos.
+- [x] **L1** — "Adicionar todos os sugeridos" nas Estatísticas  
+  `estatisticas/page.tsx` — botão "Adicionar todos" no header do card de Sugestões; dialog com `Select` de lista-destino; loop de `addItem` contando adicionados vs duplicados; toast contextual com resumo do resultado.
 
-- [ ] **L2** — Opção de limpar preços ao duplicar lista  
-  `lists-client.tsx` — checkbox "Limpar preços" no dialog de duplicação.
+- [x] **L2** — Opção de limpar preços ao duplicar lista  
+  `lists-slice.ts` — `duplicateList(id, clearPrices = false)` zera `estimatedPrice` quando `clearPrices=true`; `lists-client.tsx` — `handleDuplicateList` abre dialog com `Checkbox` "Limpar preços" antes de confirmar.
 
 ### Mobile
 
