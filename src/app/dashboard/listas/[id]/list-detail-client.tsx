@@ -189,6 +189,25 @@ export function ListDetailClient({ listId }: { listId: string }) {
     })
   }
 
+  // ── MC2: Ctrl+Shift+S toggles shopping mode ───────────────────────────────
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.key !== 'S') return
+      const tag = (e.target as HTMLElement).tagName.toLowerCase()
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return
+      e.preventDefault()
+      if (list?.isCompleted) return
+      setShoppingMode((prev) => {
+        const next = !prev
+        sessionStorage.setItem(`shopping-mode-${listId}`, String(next))
+        if (next) { setSelectionMode(false); setSelectedItems(new Set()) }
+        return next
+      })
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [list?.isCompleted, listId])
+
   // ── drag & drop ───────────────────────────────────────────────────────────
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event
@@ -298,6 +317,7 @@ export function ListDetailClient({ listId }: { listId: string }) {
               onClick={toggleShoppingMode}
               aria-label="Modo de compras"
               aria-pressed={shoppingMode}
+              title="Modo de compras (Ctrl+Shift+S)"
             >
               <ShoppingCart className="h-4 w-4" />
               <span className="hidden sm:inline">{shoppingMode ? 'Sair' : 'Compras'}</span>
@@ -378,6 +398,8 @@ export function ListDetailClient({ listId }: { listId: string }) {
               size="sm"
               onClick={() => setConfirmCompleteOpen(true)}
               aria-label="Concluir lista"
+              disabled={listItems.length === 0}
+              title={listItems.length === 0 ? 'Adicione itens antes de concluir' : undefined}
             >
               <CheckCircle2 className="h-4 w-4" />
               <span className="hidden sm:inline">Concluir</span>

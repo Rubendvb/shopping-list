@@ -15,17 +15,19 @@ export interface ItemSuggestion {
   price?: number
 }
 
+type Candidate = ItemSuggestion & { updatedAt?: string }
+
+// Computed at module load — day-level precision is fine for recency scoring
+const RECENCY_CUTOFF = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString()
+
 export function useItemSuggestions(query: string): ItemSuggestion[] {
   const productPrices = useAppStore(useShallow((s) => s.productPrices))
   const items = useAppStore(useShallow((s) => s.items))
 
-  return useMemo(() => {
-    const q = normalizeText(query.trim())
-    if (q.length < 1) return []
+  // P4: build candidate map once per source data change — O(n), memoized
+  const candidateMap = useMemo(() => {
+    const map = new Map<string, Candidate>()
 
-    const map = new Map<string, ItemSuggestion>()
-
-    // Seed from productPrices — track the best (lowest) price per productKey
     for (const p of productPrices) {
       const existing = map.get(p.productKey)
       if (!existing) {
@@ -34,13 +36,22 @@ export function useItemSuggestions(query: string): ItemSuggestion[] {
           displayName: p.productName,
           storeId: p.storeId,
           price: p.price,
+          updatedAt: p.updatedAt,
         })
-      } else if (existing.price === undefined || p.price < existing.price) {
-        map.set(p.productKey, { ...existing, storeId: p.storeId, price: p.price })
+      } else {
+        const betterPrice = existing.price === undefined || p.price < existing.price
+        const newerDate = !existing.updatedAt || (p.updatedAt && p.updatedAt > existing.updatedAt)
+        if (betterPrice || newerDate) {
+          map.set(p.productKey, {
+            ...existing,
+            storeId: betterPrice ? p.storeId : existing.storeId,
+            price: betterPrice ? p.price : existing.price,
+            updatedAt: newerDate ? p.updatedAt : existing.updatedAt,
+          })
+        }
       }
     }
 
-    // Enrich with category + unit from items; also add items not in productPrices
     for (const item of items) {
       const key = item.name.toLowerCase().trim()
       const unit = normalizeUnit(item.unit)
@@ -61,19 +72,38 @@ export function useItemSuggestions(query: string): ItemSuggestion[] {
       }
     }
 
-    // Split into prefix matches and contains matches (accent-insensitive)
-    const prefix: ItemSuggestion[] = []
-    const contains: ItemSuggestion[] = []
-    for (const s of map.values()) {
+    return map
+  }, [productPrices, items])
+
+  // P4: filter/sort runs per keystroke but candidateMap stays memoized across keystrokes
+  return useMemo(() => {
+    const q = normalizeText(query.trim())
+    if (q.length < 1) return []
+
+    const prefixRecent: Candidate[] = []
+    const prefix: Candidate[] = []
+    const containsRecent: Candidate[] = []
+    const contains: Candidate[] = []
+
+    for (const s of candidateMap.values()) {
       const nk = normalizeText(s.productKey)
       if (!nk.includes(q)) continue
-      if (nk.startsWith(q)) prefix.push(s)
-      else contains.push(s)
+      const recent = s.updatedAt !== undefined && s.updatedAt >= RECENCY_CUTOFF
+      if (nk.startsWith(q)) {
+        if (recent) prefixRecent.push(s)
+        else prefix.push(s)
+      } else {
+        if (recent) containsRecent.push(s)
+        else contains.push(s)
+      }
     }
 
-    prefix.sort((a, b) => a.displayName.localeCompare(b.displayName, 'pt'))
-    contains.sort((a, b) => a.displayName.localeCompare(b.displayName, 'pt'))
+    const byName = (a: Candidate, b: Candidate) => a.displayName.localeCompare(b.displayName, 'pt')
+    prefixRecent.sort(byName)
+    prefix.sort(byName)
+    containsRecent.sort(byName)
+    contains.sort(byName)
 
-    return [...prefix, ...contains].slice(0, 6)
-  }, [query, productPrices, items])
+    return [...prefixRecent, ...prefix, ...containsRecent, ...contains].slice(0, 6)
+  }, [candidateMap, query])
 }

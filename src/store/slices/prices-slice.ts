@@ -19,6 +19,12 @@ export interface PricesSlice {
   removeProductPrice: (productKey: string, storeId: string) => void
   /** Removes priceHistory records older than `days` days. Returns count removed. */
   cleanPriceHistory: (days: number) => number
+  /**
+   * Merges all productPrices from sourceKey into targetKey.
+   * On storeId conflict, keeps the entry with the more recent updatedAt.
+   * priceHistory is preserved as-is (historical records remain under their original key).
+   */
+  mergeProducts: (sourceKey: string, targetKey: string) => void
 }
 
 export const createPricesSlice: StateCreator<AppStore, [], [], PricesSlice> = (set, get) => ({
@@ -89,5 +95,33 @@ export const createPricesSlice: StateCreator<AppStore, [], [], PricesSlice> = (s
     const removed = current.length - kept.length
     if (removed > 0) set({ priceHistory: kept })
     return removed
+  },
+
+  mergeProducts: (sourceKey, targetKey) => {
+    const sk = sourceKey.toLowerCase().trim()
+    const tk = targetKey.toLowerCase().trim()
+    if (sk === tk) return
+
+    const { productPrices } = get()
+    const sourceEntries = productPrices.filter((p) => p.productKey === sk)
+    const targetEntries = productPrices.filter((p) => p.productKey === tk)
+    if (sourceEntries.length === 0) return
+
+    const targetName = targetEntries[0]?.productName ?? sourceEntries[0]?.productName ?? tk
+    const targetMap = new Map(targetEntries.map((e) => [e.storeId, e]))
+
+    for (const src of sourceEntries) {
+      const existing = targetMap.get(src.storeId)
+      if (!existing || src.updatedAt > existing.updatedAt) {
+        targetMap.set(src.storeId, { ...src, productKey: tk, productName: targetName })
+      }
+    }
+
+    set((s) => ({
+      productPrices: [
+        ...s.productPrices.filter((p) => p.productKey !== sk && p.productKey !== tk),
+        ...Array.from(targetMap.values()),
+      ],
+    }))
   },
 })

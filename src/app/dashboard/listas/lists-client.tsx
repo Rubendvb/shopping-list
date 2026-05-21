@@ -235,6 +235,7 @@ export function ListsClient() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && createList()}
+                  maxLength={100}
                 />
               </div>
               <div className="space-y-2">
@@ -243,6 +244,7 @@ export function ListsClient() {
                   placeholder="Opcional"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
+                  maxLength={500}
                 />
               </div>
               <div className="space-y-2">

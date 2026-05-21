@@ -1,7 +1,7 @@
 'use client'
 import { useState, useMemo, useRef, useDeferredValue } from 'react'
 import Link from 'next/link'
-import { Plus, Pencil, Trash2, TrendingDown, Search, X, ChevronDown, ShoppingCart, Tag, BarChart2 } from 'lucide-react'
+import { Plus, Pencil, Trash2, TrendingDown, Search, X, ChevronDown, ShoppingCart, Tag, BarChart2, Shuffle } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -77,16 +77,20 @@ function fmtDate(iso: string): string {
 export function PricesClient() {
   const mounted = useMounted()
   const stores = useAppStore((s) => s.stores)
+  const categories = useAppStore((s) => s.categories)
+  const items = useAppStore(useShallow((s) => s.items))
   const productPrices = useAppStore(useShallow((s) => s.productPrices))
   const priceHistory = useAppStore(useShallow((s) => s.priceHistory))
   const updateProductPrice = useAppStore((s) => s.updateProductPrice)
   const addProductPrice = useAppStore((s) => s.addProductPrice)
   const removeProductPrice = useAppStore((s) => s.removeProductPrice)
+  const mergeProducts = useAppStore((s) => s.mergeProducts)
 
   const [search, setSearch] = useState('')
   const deferredSearch = useDeferredValue(search)
   const searchRef = useRef<HTMLInputElement>(null)
   const [expandedKey, setExpandedKey] = useState<string | null>(null)
+  const [filterCategory, setFilterCategory] = useState('all')
 
   const [editTarget, setEditTarget] = useState<{
     productKey: string
@@ -111,6 +115,10 @@ export function PricesClient() {
   const [newProductName, setNewProductName] = useState('')
   const [newProductStoreId, setNewProductStoreId] = useState('')
   const [newProductPrice, setNewProductPrice] = useState<number | undefined>(undefined)
+
+  const [mergeSource, setMergeSource] = useState<{ productKey: string; productName: string } | null>(null)
+  const [mergeTargetKey, setMergeTargetKey] = useState('')
+  const [confirmMergeOpen, setConfirmMergeOpen] = useState(false)
 
   const groups = useMemo((): PriceGroup[] => {
     const map = new Map<
@@ -137,11 +145,29 @@ export function PricesClient() {
       .sort((a, b) => a.productName.localeCompare(b.productName))
   }, [productPrices])
 
+  // C2: map productKey → categoryId from items for category filter
+  const productCategoryMap = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const item of items) {
+      if (item.categoryId) {
+        const key = item.name.toLowerCase().trim()
+        if (!map.has(key)) map.set(key, item.categoryId)
+      }
+    }
+    return map
+  }, [items])
+
   const filtered = useMemo(() => {
-    if (!deferredSearch.trim()) return groups
-    const q = normalizeText(deferredSearch)
-    return groups.filter((g) => normalizeText(g.productName).includes(q))
-  }, [groups, deferredSearch])
+    let result = groups
+    if (deferredSearch.trim()) {
+      const q = normalizeText(deferredSearch)
+      result = result.filter((g) => normalizeText(g.productName).includes(q))
+    }
+    if (filterCategory !== 'all') {
+      result = result.filter((g) => productCategoryMap.get(g.productKey) === filterCategory)
+    }
+    return result
+  }, [groups, deferredSearch, filterCategory, productCategoryMap])
 
   const availableStoresToAdd = useMemo(() => {
     if (!addTarget) return []
@@ -187,6 +213,20 @@ export function PricesClient() {
     removeProductPrice(removeTarget.productKey, removeTarget.storeId)
     toast('Preço removido', 'destructive')
     setRemoveTarget(null)
+  }
+
+  function openMerge(group: PriceGroup) {
+    setMergeSource({ productKey: group.productKey, productName: group.productName })
+    setMergeTargetKey('')
+  }
+
+  function executeMerge() {
+    if (!mergeSource || !mergeTargetKey) return
+    mergeProducts(mergeSource.productKey, mergeTargetKey)
+    toast('Produtos mesclados', 'success')
+    setMergeSource(null)
+    setMergeTargetKey('')
+    setConfirmMergeOpen(false)
   }
 
   function openNewProduct() {
@@ -290,27 +330,42 @@ export function PricesClient() {
         </Card>
       ) : (
         <>
-          <div className="relative w-full sm:max-w-xs">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--muted-foreground)] pointer-events-none" />
-            <Input
-              ref={searchRef}
-              className={search ? 'pl-8 pr-8' : 'pl-8'}
-              placeholder="Buscar produto..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            {search && (
-              <button
-                onClick={() => {
-                  setSearch('')
-                  searchRef.current?.focus()
-                }}
-                aria-label="Limpar busca"
-                className="absolute right-0 top-0 h-full px-2.5 flex items-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
+          <div className="flex flex-wrap gap-2 items-center">
+            <div className="relative w-full sm:max-w-xs">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--muted-foreground)] pointer-events-none" />
+              <Input
+                ref={searchRef}
+                className={search ? 'pl-8 pr-8' : 'pl-8'}
+                placeholder="Buscar produto..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {search && (
+                <button
+                  onClick={() => {
+                    setSearch('')
+                    searchRef.current?.focus()
+                  }}
+                  aria-label="Limpar busca"
+                  className="absolute right-0 top-0 h-full px-2.5 flex items-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+            <Select value={filterCategory} onValueChange={setFilterCategory}>
+              <SelectTrigger className="w-44">
+                <SelectValue placeholder="Categoria" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todas categorias</SelectItem>
+                {categories.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.icon} {c.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {filtered.length === 0 ? (
@@ -342,6 +397,16 @@ export function PricesClient() {
                             )}
                           />
                         </button>
+                        {groups.length > 1 && (
+                          <button
+                            onClick={() => openMerge(group)}
+                            aria-label="Mesclar produto"
+                            title="Mesclar com outro produto"
+                            className="shrink-0 flex items-center justify-center h-8 w-8 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
+                          >
+                            <Shuffle className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                         {missingStores.length > 0 && (
                           <button
                             onClick={() => openAdd(group)}
@@ -572,6 +637,66 @@ export function PricesClient() {
         onConfirm={confirmRemove}
       />
 
+      {/* Merge source selection dialog */}
+      <Dialog open={!!mergeSource && !confirmMergeOpen} onOpenChange={(o) => !o && setMergeSource(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Mesclar produtos</DialogTitle>
+          </DialogHeader>
+          {mergeSource && (
+            <div className="space-y-4 mt-2">
+              <p className="text-sm text-[var(--muted-foreground)]">
+                Os preços de <strong>{mergeSource.productName}</strong> serão movidos para o produto destino.
+                Em conflito de loja, o preço mais recente é mantido.
+              </p>
+              <div className="space-y-1">
+                <Label>Produto destino</Label>
+                <Select value={mergeTargetKey} onValueChange={setMergeTargetKey}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecionar produto" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {groups
+                      .filter((g) => g.productKey !== mergeSource.productKey)
+                      .map((g) => (
+                        <SelectItem key={g.productKey} value={g.productKey}>
+                          {g.productName}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" className="flex-1" onClick={() => setMergeSource(null)}>
+                  Cancelar
+                </Button>
+                <Button
+                  className="flex-1"
+                  onClick={() => setConfirmMergeOpen(true)}
+                  disabled={!mergeTargetKey}
+                >
+                  Continuar
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={confirmMergeOpen}
+        onOpenChange={(o) => !o && setConfirmMergeOpen(false)}
+        title="Confirmar mesclagem"
+        description={
+          mergeSource && mergeTargetKey
+            ? `Os preços de "${mergeSource.productName}" serão movidos para "${groups.find((g) => g.productKey === mergeTargetKey)?.productName}". Esta ação não pode ser desfeita.`
+            : undefined
+        }
+        confirmLabel="Mesclar"
+        variant="destructive"
+        onConfirm={executeMerge}
+      />
+
       {/* New product dialog */}
       <Dialog open={newProductOpen} onOpenChange={(o) => !o && setNewProductOpen(false)}>
         <DialogContent>
@@ -588,6 +713,7 @@ export function PricesClient() {
                 value={newProductName}
                 onChange={(e) => setNewProductName(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && saveNewProduct()}
+                maxLength={100}
               />
             </div>
             <div className="space-y-1">

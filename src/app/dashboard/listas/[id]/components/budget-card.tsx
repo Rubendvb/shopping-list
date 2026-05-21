@@ -1,4 +1,5 @@
 'use client'
+import { useState, useEffect } from 'react'
 import { AlertTriangle, TrendingUp } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
@@ -20,6 +21,13 @@ export function BudgetCard({ list, estimated, actual, purchased, total, progress
   const overBudget = list.budget && estimated > list.budget
   const budgetUsedPct = list.budget ? Math.round((estimated / list.budget) * 100) : 0
   const budgetDiff = list.budget ? Math.round(estimated) - list.budget : 0
+
+  // V2: animate budget bar from 0 on mount and on value change
+  const [displayPct, setDisplayPct] = useState(0)
+  useEffect(() => {
+    const id = setTimeout(() => setDisplayPct(Math.min(budgetUsedPct, 100)), 32)
+    return () => clearTimeout(id)
+  }, [budgetUsedPct])
 
   return (
     <Card className={cn(overBudget && 'border-red-400 transition-colors duration-500')}>
@@ -59,14 +67,14 @@ export function BudgetCard({ list, estimated, actual, purchased, total, progress
             <div className="w-full bg-[var(--secondary)] rounded-full h-2 overflow-hidden mb-2">
               <div
                 className={cn(
-                  'h-2 rounded-full transition-all duration-700',
+                  'h-2 rounded-full transition-all duration-700 motion-reduce:transition-none',
                   budgetUsedPct >= 100
                     ? 'bg-red-500'
                     : budgetUsedPct >= 80
                       ? 'bg-orange-400'
                       : 'bg-[var(--primary)]'
                 )}
-                style={{ width: `${Math.min(budgetUsedPct, 100)}%` }}
+                style={{ width: `${displayPct}%` }}
               />
             </div>
             {overBudget ? (

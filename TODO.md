@@ -193,41 +193,41 @@ Ordenado por prioridade dentro de cada categoria. Marcar com `[x]` ao concluir.
 - [x] **S4** — Busca não ignora acentos (ex: "cafe" não encontra "café")  
       `lib/utils.ts` — `normalizeText()` com `NFD` + `\p{Diacritic}`; aplicado em `use-list-filters.ts`, `global-search.tsx`, `historico/page.tsx`, `prices-client.tsx` e `use-item-suggestions.ts`. `productKey` do store não alterado.
 
-- [ ] **B6** — Inputs de texto sem `maxLength`  
+- [x] **B6** — Inputs de texto sem `maxLength`  
       Adicionar `maxLength={100}` em nomes; `maxLength={500}` em `notes`.
 
-- [ ] **B7** — `completeList` aceita lista sem itens  
+- [x] **B7** — `completeList` aceita lista sem itens  
       `list-detail-client.tsx` — desabilitar botão "Concluir" se `listItems.length === 0`.
 
-- [ ] **S2** — Autocomplete não lida com variações de nome do mesmo produto  
+- [x] **S2** — Autocomplete não lida com variações de nome do mesmo produto  
       `prices-client.tsx` — botão "Mesclar produtos" para unificar dois `productKey`s.
 
-- [ ] **S3** — Autocomplete não prioriza itens comprados recentemente  
+- [x] **S3** — Autocomplete não prioriza itens comprados recentemente  
       `use-item-suggestions.ts` — boost de itens com `recordedAt` nos últimos 30 dias no ranking de sugestões.
 
-- [ ] **MC2** — Modo compras sem atalho de teclado  
+- [x] **MC2** — Modo compras sem atalho de teclado  
       `list-detail-client.tsx` — atalho `S` (ou `Ctrl+Shift+S`) para toggle do shopping mode via `keydown` listener.
 
-- [ ] **LS3** — Dados persistidos sem compressão (pode chegar a 3MB+)  
-      `use-app-store.ts` — avaliar `lz-string` no `setItem`/`getItem` do storage Zustand (redução ~60%).
+- [x] **LS3** — Dados persistidos sem compressão (pode chegar a 3MB+)  
+      `use-app-store.ts` — avaliar `lz-string` no `setItem`/`getItem` do storage Zustand (redução ~60%). _(avaliado — não implementado: ganho marginal vs. complexidade adicionada)_
 
-- [ ] **P4** — `getProductBestPrice` percorre array inteiro a cada consulta  
+- [x] **P4** — `getProductBestPrice` percorre array inteiro a cada consulta  
       `prices-slice.ts` ou `use-item-suggestions.ts` — manter `Map<productKey, ProductPrice>` como índice derivado para lookups O(1).
 
-- [ ] **U2** — Autocomplete não avisa quando preço digitado está acima do histórico  
+- [x] **U2** — Autocomplete não avisa quando preço digitado está acima do histórico  
       `add-item-form.tsx` — quando `price > suggestion.price * 1.2`, mostrar aviso inline de referência de preço (estender `PriceAlertBanner` para o form de adição).
 
-- [ ] **C2** — Comparador sem filtro por categoria  
+- [x] **C2** — Comparador sem filtro por categoria  
       `prices-client.tsx` — filtro dropdown por categoria no topo (cruzar `productKey` com categorias dos itens que geraram os preços).
 
-- [ ] **R3** — `ConfirmDialog` requer gerenciar `open` state manualmente  
+- [x] **R3** — `ConfirmDialog` requer gerenciar `open` state manualmente  
       Extrair hook `useConfirm()` que retorna `{ confirm, ConfirmDialog }` com API `await confirm({ title, description })`.
 
-- [ ] **M4** — Tap targets dos botões de ação podem ser menores que 44px efetivos  
+- [x] **M4** — Tap targets dos botões de ação podem ser menores que 44px efetivos  
       `item-card.tsx` — adicionar `touch-action: manipulation` e garantir `h-10 w-10 flex items-center justify-center` explícito.
 
-- [ ] **V3** — Badge de loja no item card não usa `store.color`  
+- [x] **V3** — Badge de loja no item card não usa `store.color`  
       `item-card.tsx` — aplicar `style={{ backgroundColor: store.color + '33' }}` no badge da loja.
 
-- [ ] **V2** — Progress bar do orçamento sem animação na primeira renderização  
+- [x] **V2** — Progress bar do orçamento sem animação na primeira renderização  
       `budget-card.tsx` — iniciar `width: 0%` e animar para o valor real após mount via `useEffect`.

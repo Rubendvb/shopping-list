@@ -55,6 +55,7 @@ export function EditListDialog({ list, open, onOpenChange }: EditListDialogProps
               value={name}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && save()}
+              maxLength={100}
             />
           </div>
           <div className="space-y-1">
@@ -63,6 +64,7 @@ export function EditListDialog({ list, open, onOpenChange }: EditListDialogProps
               placeholder="Opcional"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
+              maxLength={500}
             />
           </div>
           <div className="space-y-1">

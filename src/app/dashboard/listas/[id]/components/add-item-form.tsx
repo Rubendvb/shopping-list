@@ -1,6 +1,6 @@
 'use client'
 import { useState, useMemo } from 'react'
-import { Plus } from 'lucide-react'
+import { Plus, AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -21,6 +21,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useItemSuggestions } from '@/hooks/use-item-suggestions'
 import { toast } from '@/hooks/use-toast'
 import { getPriceAlert } from '@/lib/price-alert'
+import { formatCurrency } from '@/lib/utils'
 import { PriceAlertBanner } from './price-alert-banner'
 import { SuggestionHint } from './suggestion-hint'
 import type { SuggestionData } from './suggestion-hint'
@@ -65,6 +66,12 @@ export function AddItemForm({ listId, categories, stores }: AddItemFormProps) {
   const priceAlert = useMemo(
     () => (price ? getPriceAlert(name, price, storeId || undefined, productPrices, stores) : null),
     [name, price, storeId, productPrices, stores]
+  )
+
+  // U2: warn when typed price exceeds known best price by more than 20%
+  const priceAboveSuggestion = useMemo(
+    () => !!(price && suggestion && price > suggestion.minPrice * 1.2),
+    [price, suggestion]
   )
 
   const autocompleteSuggestions = useItemSuggestions(name)
@@ -140,6 +147,7 @@ export function AddItemForm({ listId, categories, stores }: AddItemFormProps) {
                 onSelect={handleSelectSuggestion}
                 suggestions={autocompleteSuggestions}
                 onEnter={handleAdd}
+                maxLength={100}
               />
             </div>
             <div className="space-y-1">
@@ -226,6 +234,12 @@ export function AddItemForm({ listId, categories, stores }: AddItemFormProps) {
               <SuggestionHint data={suggestion} onApply={applySuggestion} />
             </div>
           )}
+          {priceAboveSuggestion && suggestion && (
+            <p className="mt-2 text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+              Preço acima do histórico. Melhor encontrado: {formatCurrency(suggestion.minPrice)}
+            </p>
+          )}
           {priceAlert && <div className="mt-3"><PriceAlertBanner alert={priceAlert} /></div>}
         </CardContent>
       </Card>
@@ -246,10 +260,17 @@ export function AddItemForm({ listId, categories, stores }: AddItemFormProps) {
                 onChange={setName}
                 onSelect={handleSelectSuggestion}
                 suggestions={autocompleteSuggestions}
+                maxLength={100}
               />
             </div>
             {suggestion && !price && (
               <SuggestionHint data={suggestion} onApply={applySuggestion} />
+            )}
+            {priceAboveSuggestion && suggestion && (
+              <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                Preço acima do histórico. Melhor: {formatCurrency(suggestion.minPrice)}
+              </p>
             )}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">

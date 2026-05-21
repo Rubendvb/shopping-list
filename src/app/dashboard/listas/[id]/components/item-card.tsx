@@ -155,7 +155,7 @@ export const SortableItemCard = React.memo(function SortableItemCard({
                     <span
                       className="text-xs px-1.5 py-0.5 rounded font-medium"
                       style={{
-                        backgroundColor: (store.color ?? '#6366f1') + '20',
+                        backgroundColor: `${store.color ?? '#6366f1'}33`,
                         color: store.color ?? '#6366f1',
                       }}
                     >
@@ -208,6 +208,7 @@ export const SortableItemCard = React.memo(function SortableItemCard({
                 onClick={() => onEdit(item)}
                 aria-label="Editar item"
                 className="flex items-center justify-center h-10 w-10 md:h-auto md:w-auto md:p-1 rounded hover:bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
+                style={{ touchAction: 'manipulation' }}
               >
                 <Pencil className="h-4 w-4" />
               </button>
@@ -215,6 +216,7 @@ export const SortableItemCard = React.memo(function SortableItemCard({
                 onClick={() => onDelete(item.id)}
                 aria-label="Excluir item"
                 className="flex items-center justify-center h-10 w-10 md:h-auto md:w-auto md:p-1 rounded hover:bg-red-100 dark:hover:bg-red-950 text-red-400 hover:text-red-600 transition-colors cursor-pointer"
+                style={{ touchAction: 'manipulation' }}
               >
                 <Trash2 className="h-4 w-4" />
               </button>

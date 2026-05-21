@@ -119,6 +119,7 @@ export function CategoriesClient() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && createCategory()}
+                  maxLength={100}
                 />
               </div>
               <EmojiColorPicker

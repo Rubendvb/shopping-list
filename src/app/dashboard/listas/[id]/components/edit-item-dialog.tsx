@@ -187,6 +187,7 @@ function EditItemForm({ item, categories, stores, onClose }: EditFormProps) {
           placeholder="Observações sobre o item..."
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
+          maxLength={500}
         />
       </div>
       <div className="flex gap-2">

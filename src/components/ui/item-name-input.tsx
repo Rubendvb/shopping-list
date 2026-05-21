@@ -15,6 +15,7 @@ interface ItemNameInputProps {
   onEnter?: () => void
   id?: string
   className?: string
+  maxLength?: number
 }
 
 export function ItemNameInput({
@@ -27,6 +28,7 @@ export function ItemNameInput({
   onEnter,
   id,
   className,
+  maxLength,
 }: ItemNameInputProps) {
   const [open, setOpen] = useState(false)
   const [activeIdx, setActiveIdx] = useState(-1)
@@ -83,6 +85,7 @@ export function ItemNameInput({
         autoFocus={autoFocus}
         className={className}
         autoComplete="off"
+        maxLength={maxLength}
         role="combobox"
         aria-expanded={showDropdown}
         aria-haspopup="listbox"
