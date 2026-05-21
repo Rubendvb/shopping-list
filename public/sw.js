@@ -1,5 +1,5 @@
-const STATIC_CACHE = 'listafacil-static-v1'
-const PAGES_CACHE = 'listafacil-pages-v1'
+const STATIC_CACHE = 'listafacil-static-v2'
+const PAGES_CACHE = 'listafacil-pages-v2'
 const STATIC_ORIGINS = ['/_next/static/', '/icons/']
 
 self.addEventListener('install', () => self.skipWaiting())
