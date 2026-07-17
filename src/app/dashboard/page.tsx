@@ -60,21 +60,23 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-[var(--muted-foreground)]">
-              Listas ativas
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-2">
-              <ShoppingCart className="h-5 w-5 text-[var(--primary)]" />
-              <span className="text-2xl font-bold">
-                {lists.filter((l) => !l.isCompleted).length}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
+        <Link href="/dashboard/listas">
+          <Card className="hover:shadow-md transition-shadow cursor-pointer">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-[var(--muted-foreground)]">
+                Listas ativas
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center gap-2">
+                <ShoppingCart className="h-5 w-5 text-[var(--primary)]" />
+                <span className="text-2xl font-bold">
+                  {lists.filter((l) => !l.isCompleted).length}
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+        </Link>
 
         <Card>
           <CardHeader className="pb-2">
