@@ -246,11 +246,16 @@ export function AddItemForm({ listId, categories, stores }: AddItemFormProps) {
 
       {/* Mobile dialog */}
       <Dialog open={showAdd} onOpenChange={setShowAdd}>
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent className="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)]">
+          {/* Header fixo: botão de envio sempre visível (abaixo do X), mesmo com teclado aberto */}
+          <DialogHeader className="flex-row items-center justify-between space-y-0 pt-6 text-left">
             <DialogTitle>Adicionar item</DialogTitle>
+            <Button className="h-10 shrink-0" onClick={handleAdd} disabled={!name.trim()}>
+              <Plus className="h-4 w-4" />
+              Adicionar
+            </Button>
           </DialogHeader>
-          <div className="space-y-3 mt-2">
+          <div className="space-y-3 overflow-y-auto -mx-1 px-1 pb-1">
             <div className="space-y-1">
               <Label>Nome *</Label>
               <ItemNameInput
@@ -347,9 +352,6 @@ export function AddItemForm({ listId, categories, stores }: AddItemFormProps) {
                 </SelectContent>
               </Select>
             </div>
-            <Button className="w-full" onClick={handleAdd} disabled={!name.trim()}>
-              Adicionar item
-            </Button>
           </div>
         </DialogContent>
       </Dialog>
