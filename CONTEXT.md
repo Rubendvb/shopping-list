@@ -30,6 +30,7 @@ Aplicativo web de gerenciamento de listas de compras. Single-user, sem autentica
 - Duplicar lista (cópia com itens, `isPurchased: false`)
 - Templates de lista pré-configurados (Mercado básico, Churrasco, Faxina doméstica, Festa)
 - **Autocomplete de nome de item**: dropdown com sugestões de produtos já registrados (preços, categoria, unidade)
+- **Leitura de etiqueta pela câmera** (mobile): botão ao lado do nome fotografa a etiqueta da gôndola e preenche nome e preço com OCR no aparelho (tesseract.js, baixado na 1ª leitura); leitura duvidosa deixa o preço vazio
 - **Busca global** (`Cmd+K` / `Ctrl+K`): modal que busca itens em todas as listas ativas
 - Compartilhar lista como texto (Web Share API + fallback clipboard)
 - Exportar/importar dados como JSON (backup)
@@ -52,6 +53,7 @@ Aplicativo web de gerenciamento de listas de compras. Single-user, sem autentica
 | Tema                  | next-themes                                      | —      |
 | Drag & Drop           | @dnd-kit/core + @dnd-kit/sortable                | —      |
 | Utilitários CSS       | clsx + tailwind-merge + class-variance-authority | —      |
+| OCR (etiqueta)        | tesseract.js (import dinâmico)                   | 7.x    |
 
 **Sem:** banco de dados, API routes, autenticação, Docker, variáveis de ambiente.
 

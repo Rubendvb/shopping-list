@@ -17,6 +17,7 @@ See `prompt.md` for the full feature spec (in Portuguese).
 | State / Persistence | Zustand v5 + `persist` middleware → localStorage |
 | Theme               | next-themes (dark mode)                          |
 | PWA                 | Web App Manifest + Service Worker manual (`public/sw.js`, `components/pwa-register.tsx`) |
+| OCR                 | tesseract.js v7 (lazy-loaded; worker/core/`por` data from jsDelivr on first use) |
 
 ## Development Commands
 
@@ -40,7 +41,7 @@ src/
         [id]/
           components/ # add-item-form, budget-card, edit-item-dialog,
                       # edit-list-dialog, item-card, price-alert-banner,
-                      # suggestion-hint
+                      # price-tag-scanner, suggestion-hint
           list-detail-client.tsx
       precos/         # Price comparison page (centralized product prices)
       lojas/          # Stores management (add/delete custom stores)
@@ -82,6 +83,8 @@ src/
     units.ts          # Unit type, UNITS list, normalizeUnit(), unitAbbr()
     templates.ts      # TEMPLATES — 4 pre-built list templates
     price-alert.ts    # getPriceAlert() — compares item price vs other stores
+    price-tag.ts      # parsePriceTag() — name + price from OCR words (pure, tested)
+    price-tag-ocr.ts  # recognizePriceTag() — tesseract.js passes over a photo (browser only)
   hooks/
     use-mounted.ts         # Returns true only after client mount
     use-toast.ts           # Zustand mini-store; call toast(msg, variant) from anywhere
@@ -165,6 +168,14 @@ Use `<ConfirmDialog>` from `@/components/ui/confirm-dialog` instead of `window.c
 ### Item name autocomplete
 
 `<ItemNameInput>` from `components/ui/item-name-input.tsx` wraps a text input with a keyboard-navigable dropdown powered by `useItemSuggestions(query)`. Suggestions are seeded from `productPrices` (showing best known price) and enriched with category/unit from `items`. Up to 6 suggestions, prefix matches first. Used in the add-item form and edit-item dialog.
+
+### Price tag scanner (camera → name + price)
+
+In the mobile add-item dialog, a camera button next to the name field (`price-tag-scanner.tsx`) opens the rear camera via `<input type="file" accept="image/*" capture="environment">` — no permission prompt, works without HTTPS. The photo of the shelf tag is read on-device:
+
+- `lib/price-tag-ocr.ts` — `recognizePriceTag(blob, { signal, onProgress })` dynamically imports tesseract.js (never in the page bundle), uses Sauvola thresholding (`thresholding_method: '2'`) and sparse-text PSM, and returns one `OcrWord[]` per pass. Each pass also re-reads the tallest number in isolation (PSM 8 and 7) because huge digits next to a small "R$"/superscript cents are often misread. If a pass has no confident price, it reruns at a smaller scale (`PASS_SIDES = [1400, 700]`). Closing the dialog aborts and terminates the worker. The "Estimating resolution as N" console errors come from Tesseract itself and are harmless — setting `user_defined_dpi` silences them but was measured to make recognition worse.
+- `lib/price-tag.ts` — `parsePriceTag(passes, { knownNames, ignoreTerms })` is pure and unit-tested. Price = tallest price-like text; per-kg/L prices and the "DE" price of promotions are penalized; low-confidence or doubtful readings return **no price** (a wrong price would pollute the comparator). Name = most prominent text phrase (prefers above the price, joins a wrapped 2nd line, skips store names/codes/dates), title-cased, then swapped for a close `productPrices` name via `matchKnownProductName()` (numbers like 5kg/T1 must match exactly).
+- `add-item-form.tsx` `handleScan` fills only empty fields or fields filled by a previous scan (`lastScanRef`), never what the user typed, and toasts what was read.
 
 ### List filters and sorting (`use-list-filters.ts`)
 

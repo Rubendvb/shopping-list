@@ -1,5 +1,5 @@
 'use client'
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef } from 'react'
 import { Plus, AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -22,8 +22,11 @@ import { useItemSuggestions } from '@/hooks/use-item-suggestions'
 import { toast } from '@/hooks/use-toast'
 import { getPriceAlert } from '@/lib/price-alert'
 import { formatCurrency } from '@/lib/utils'
+import { parsePriceTag } from '@/lib/price-tag'
+import type { OcrWord, PriceTagResult } from '@/lib/price-tag'
 import { PriceAlertBanner } from './price-alert-banner'
 import { SuggestionHint } from './suggestion-hint'
+import { PriceTagScanner } from './price-tag-scanner'
 import type { SuggestionData } from './suggestion-hint'
 import type { Category, Store, Priority, Unit } from '@/types'
 import type { ItemSuggestion } from '@/hooks/use-item-suggestions'
@@ -76,6 +79,41 @@ export function AddItemForm({ listId, categories, stores }: AddItemFormProps) {
 
   const autocompleteSuggestions = useItemSuggestions(name)
 
+  // Leitura de etiqueta: o que a última leitura preencheu (para não sobrescrever o que foi digitado)
+  const lastScanRef = useRef<PriceTagResult>({})
+  const knownProductNames = useMemo(
+    () => [...new Set(productPrices.map((p) => p.productName))],
+    [productPrices]
+  )
+
+  function handleScan(passes: OcrWord[][]) {
+    const result = parsePriceTag(passes, {
+      knownNames: knownProductNames,
+      ignoreTerms: stores.map((s) => s.name),
+    })
+    if (!result.name && !result.priceCents) {
+      toast('Não consegui ler a etiqueta. Aproxime a câmera e tente com mais luz.', 'destructive')
+      return
+    }
+
+    // Só substitui campo vazio ou preenchido por uma leitura anterior
+    const last = lastScanRef.current
+    const next = { ...last }
+    if (result.name && (!name.trim() || name === last.name)) {
+      setName(result.name)
+      next.name = result.name
+    }
+    if (result.priceCents && (!price || price === last.priceCents)) {
+      setPrice(result.priceCents)
+      next.priceCents = result.priceCents
+    }
+    lastScanRef.current = next
+
+    if (result.name && result.priceCents) toast('Etiqueta lida. Confira nome e preço.', 'success')
+    else if (result.priceCents) toast('Li o preço, mas não o nome.')
+    else toast('Li o nome, mas não o preço.')
+  }
+
   function handleSelectSuggestion(s: ItemSuggestion) {
     setName(s.displayName)
     if (s.categoryId && !category) setCategory(s.categoryId)
@@ -99,6 +137,7 @@ export function AddItemForm({ listId, categories, stores }: AddItemFormProps) {
     setStoreId('')
     setPriority('MEDIUM')
     setShowAdd(false)
+    lastScanRef.current = {}
   }
 
   function handleAdd() {
@@ -258,15 +297,18 @@ export function AddItemForm({ listId, categories, stores }: AddItemFormProps) {
           <div className="space-y-3 overflow-y-auto -mx-1 px-1 pb-1">
             <div className="space-y-1">
               <Label>Nome *</Label>
-              <ItemNameInput
-                autoFocus
-                placeholder="Ex: Arroz"
-                value={name}
-                onChange={setName}
-                onSelect={handleSelectSuggestion}
-                suggestions={autocompleteSuggestions}
-                maxLength={100}
-              />
+              <PriceTagScanner onScan={handleScan}>
+                <ItemNameInput
+                  autoFocus
+                  placeholder="Ex: Arroz"
+                  value={name}
+                  onChange={setName}
+                  onSelect={handleSelectSuggestion}
+                  suggestions={autocompleteSuggestions}
+                  maxLength={100}
+                  className="h-10"
+                />
+              </PriceTagScanner>
             </div>
             {suggestion && !price && (
               <SuggestionHint data={suggestion} onApply={applySuggestion} />
