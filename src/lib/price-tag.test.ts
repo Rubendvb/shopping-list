@@ -23,6 +23,16 @@ function line(
   })
 }
 
+/** Palavras de uma leitura real do OCR: [texto, confiança, x0, x1, y0, y1, linha] */
+type RawWord = [string, number, number, number, number, number, number?]
+const ocr = (words: RawWord[]): OcrWord[] =>
+  words.map(([text, confidence, x0, x1, y0, y1, lineId]) => ({
+    text,
+    confidence,
+    bbox: { x0, y0, x1, y1 },
+    ...(lineId === undefined ? {} : { line: lineId }),
+  }))
+
 describe('parsePriceTag — preço', () => {
   it('lê nome e preço de uma etiqueta comum, ignorando o preço por kg e o EAN', () => {
     const words = [
@@ -101,6 +111,22 @@ describe('parsePriceTag — preço', () => {
       ...line('R$ 6,99 /KG', { y: 80, h: 90 }),
     ]
     expect(parsePriceTag(words)).toEqual({ name: 'Tomate Italiano', priceCents: 699 })
+  })
+
+  it('não aceita o preço por kg pequeno quando o preço principal não foi lido', () => {
+    // Leitura real, pouca luz: o "5,49" grande saiu como aspas, sobrou o "10,98 /KG" pequeno
+    const words = ocr([
+      ['MACARRÃO', 96, 350, 559, 503, 536, 0],
+      ['RENATA', 96, 573, 712, 513, 542, 0],
+      ['ESPAGUETE', 93, 725, 939, 518, 550, 0],
+      ['500G', 92, 952, 1035, 526, 553, 0],
+      ['”', 42, 340, 369, 790, 838, 1],
+      ['10,98', 92, 380, 437, 792, 811, 1],
+      ['/KG', 88, 447, 487, 795, 812, 1],
+      ['4143', 91, 436, 481, 837, 850, 2],
+      ['18/12/27', 20, 519, 576, 839, 854, 3],
+    ])
+    expect(parsePriceTag(words)).toEqual({ name: 'Macarrão Renata Espaguete 500g' })
   })
 
   it('não confunde datas, percentuais, códigos e peso da embalagem com preço', () => {
@@ -186,6 +212,75 @@ describe('parsePriceTag — nome', () => {
   })
 })
 
+describe('parsePriceTag — etiqueta de atacarejo', () => {
+  // Leitura real de "ARROZ TIPO1 CAMIL 5KG FD6 · Varejo R$ 12,49 · Atacado R$ 9,99"
+  // (o atacado vem em caixa preta, com número um pouco maior, e "Atacado" saiu "Ataçade")
+  const original = ocr([
+    ['ARROZ', 96, 18, 88, 86, 119, 0],
+    ['TIPO1', 89, 96, 150, 88, 107, 0],
+    ['CAMIL', 89, 162, 220, 90, 108, 0],
+    ['5KG', 91, 228, 261, 91, 109, 0],
+    ['FD6', 80, 271, 303, 92, 109, 0],
+    ['Varejo', 92, 57, 94, 113, 126, 1],
+    ['Ataçade', 64, 279, 313, 116, 126, 2],
+    ['85', 38, 57, 76, 136, 150, 3],
+    ['12,49', 73, 84, 167, 131, 160, 3],
+    ['vi', 44, 278, 297, 128, 143, 4],
+    ['9,99', 85, 305, 367, 128, 161, 4],
+    ['E', 56, 21, 31, 165, 171, 5],
+    ['o', 19, 292, 346, 165, 174, 6],
+    ['859,', 25, 355, 396, 157, 175, 6],
+    ['o', 61, 17, 42, 179, 202, 7],
+    ['LL', 30, 107, 175, 168, 196, 7],
+    ['UI', 35, 181, 217, 168, 195, 8],
+    ['tressmsriz', 0, 278, 341, 177, 189, 9],
+    ['FD', 84, 356, 386, 179, 190, 9],
+    ['CS', 28, 377, 390, 171, 199, 9],
+    ['LEVE', 95, 324, 346, 197, 206, 10],
+    ['+', 95, 353, 359, 200, 205, 10],
+    ['PAGUE', 48, 365, 408, 188, 206, 10],
+    ['—', 91, 401, 412, 184, 215, 10],
+  ])
+
+  it('usa o preço de varejo e tira rótulos e código de fardo do nome', () => {
+    expect(parsePriceTag(original)).toEqual({ name: 'Arroz Tipo 1 Camil 5kg', priceCents: 1249 })
+  })
+
+  it('sem o preço de varejo lido, não cai para o de atacado', () => {
+    // "12,49" lido sem a vírgula: o único preço que sobra é o 9,99 do atacado
+    const words = original.map((w) => (w.text === '12,49' ? { ...w, text: '1249' } : w))
+    expect(parsePriceTag(words)).toEqual({ name: 'Arroz Tipo 1 Camil 5kg' })
+  })
+
+  it('não deixa uma caixa esticada pelo OCR puxar a linha de baixo para o nome', () => {
+    // Mesma etiqueta em 2×: "EDS." (o FD6 mal lido) desce até a altura do "Varejo"
+    const words = ocr([
+      ['ARROZ', 93, 36, 175, 172, 226, 0],
+      ['TIPO1', 89, 192, 301, 176, 213, 0],
+      ['CAMIL', 91, 324, 440, 180, 216, 0],
+      ['5KG', 93, 456, 523, 183, 217, 0],
+      ['EDS.', 42, 542, 640, 184, 252, 0],
+      ['s', 82, 42, 64, 231, 255, 1],
+      ['Varejo', 96, 114, 188, 225, 251, 2],
+      ['eo', 88, 41, 63, 295, 306, 3],
+      ['12,49', 83, 68, 391, 263, 320],
+      ['mÔ', 44, 41, 63, 330, 342, 5],
+      ['&', 0, 35, 83, 358, 404, 6],
+      ['PAGUE', 43, 730, 801, 376, 412, 7],
+    ])
+    expect(parsePriceTag(words)).toEqual({ name: 'Arroz Tipo 1 Camil 5kg', priceCents: 1249 })
+  })
+
+  it('também reconhece o rótulo à esquerda do preço', () => {
+    const words = [
+      ...line('ÓLEO DE SOJA LIZA 900ML', { y: 20, h: 30 }),
+      ...line('VAREJO R$ 8,99', { y: 80, h: 50 }),
+      ...line('ATACADO R$ 7,49', { y: 150, h: 70 }),
+    ]
+    expect(parsePriceTag(words)).toEqual({ name: 'Óleo de Soja Liza 900ml', priceCents: 899 })
+  })
+})
+
 describe('matchKnownProductName', () => {
   const known = ['Arroz Tio João 5kg', 'Arroz Tio João 1kg', 'Café Pilão 500g', 'Arroz T2 5kg']
 
@@ -210,6 +305,11 @@ describe('formatProductName', () => {
     expect(formatProductName('BISCOITO DE POLVILHO C/12 350ML')).toBe(
       'Biscoito de Polvilho C/12 350ml'
     )
+  })
+
+  it('separa número colado em palavra, mas mantém códigos curtos', () => {
+    expect(formatProductName('ARROZ TIPO1 CAMIL 5KG')).toBe('Arroz Tipo 1 Camil 5kg')
+    expect(formatProductName('ARROZ T1 5KG')).toBe('Arroz T1 5kg')
   })
 
   it('limita o tamanho sem cortar palavras', () => {

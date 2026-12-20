@@ -49,6 +49,8 @@ interface PriceCandidate {
   confidence: number
   /** `bare`: "R$ 2799" — a vírgula foi presumida */
   kind: 'full' | 'split' | 'bare'
+  /** Preço por kg/L ("R$ 5,60/KG") */
+  unitPrice: boolean
 }
 
 /** Região da imagem a reler isolada (coordenadas da passada de OCR). */
@@ -116,6 +118,14 @@ const LOWERCASE_WORDS = new Set([
   's/',
 ])
 const QUANTITY_TOKEN = /^(\d+(?:[.,]\d+)?)(KG|G|MG|ML|L|LT|M|CM|MM|UN|UND)$/i
+/**
+ * Etiqueta de atacarejo: "Varejo R$ 12,49 · Atacado R$ 9,99". Os rótulos nunca
+ * entram no nome; o preço sob "Varejo" (1 unidade) é o que vai para a lista.
+ */
+const RETAIL_LABEL = 'varejo'
+const WHOLESALE_LABEL = 'atacado'
+/** Código de fardo do atacarejo ("FD6" = fardo com 6): não faz parte do nome */
+const PACK_CODE = /^FD\d{0,3}$/i
 const GENERIC_STORE_WORDS = new Set([
   'supermercado',
   'supermercados',
@@ -154,8 +164,11 @@ function groupRows(tokens: Token[]): Token[][] {
   const rows: { top: number; bottom: number; tokens: Token[] }[] = []
   const tallest = (g: Token[]) => Math.max(...g.map(height))
   for (const group of [...groups.values()].sort((a, b) => tallest(b) - tallest(a))) {
-    const top = Math.min(...group.map((t) => t.y0))
-    const bottom = Math.max(...group.map((t) => t.y1))
+    // Linha de várias palavras usa a faixa típica: uma caixa esticada pelo OCR
+    // ("EDS." descendo até a linha de baixo) puxaria palavras de outra linha
+    const typical = group.length > 2
+    const top = typical ? median(group.map((t) => t.y0)) : Math.min(...group.map((t) => t.y0))
+    const bottom = typical ? median(group.map((t) => t.y1)) : Math.max(...group.map((t) => t.y1))
     let best: (typeof rows)[number] | undefined
     let bestRatio = 0
     for (const row of rows) {
@@ -270,7 +283,8 @@ function findPriceCandidates(rows: Token[][]): PriceCandidate[] {
         ...row.slice(i + used.length, i + used.length + 2).map((t) => t.text),
       ].join(' ')
       const before = prevWord(i)
-      if (UNIT_AFTER.test(after) || UNIT_BEFORE.test(before)) factor *= 0.4 // preço por kg/L
+      const unitPrice = UNIT_AFTER.test(after) || UNIT_BEFORE.test(before)
+      if (unitPrice) factor *= 0.4 // preço por kg/L
       if (letters(before) === 'DE') factor *= 0.5 // "DE R$ 12,99 POR R$ 9,99"
       if (hasCurrency) factor *= 1.15
 
@@ -281,12 +295,41 @@ function findPriceCandidates(rows: Token[][]): PriceCandidate[] {
         tokens: used,
         confidence: Math.min(...used.map((t) => t.confidence)),
         kind,
+        unitPrice,
       })
       i += used.length - 1
     }
   }
 
   return candidates
+}
+
+/** Palavra lida como o rótulo, tolerando uma letra errada do OCR ("Ataçade" → atacado) */
+function isLabel(text: string, label: string): boolean {
+  const word = normalize(text).replace(/ /g, '')
+  return Math.abs(word.length - label.length) <= 1 && levenshtein(word, label) <= 1
+}
+
+/**
+ * Preço logo abaixo do rótulo (ou à direita dele, na mesma faixa). Ancora no
+ * "Varejo", que o OCR lê bem; o "Atacado" costuma vir em caixa invertida e
+ * muitas vezes nem é lido.
+ */
+function isUnderLabel(c: PriceCandidate, labels: Token[]): boolean {
+  const x0 = Math.min(...c.tokens.map((t) => t.x0))
+  const x1 = Math.max(...c.tokens.map((t) => t.x1))
+  const bottom = Math.max(...c.tokens.map((t) => t.y1))
+  const h = Math.max(...c.tokens.map(height))
+  return labels.some((label) => {
+    const above =
+      label.y1 <= c.top + h * 0.5 &&
+      c.top - label.y1 <= h * 1.5 &&
+      label.x0 >= x0 - h * 2 &&
+      label.x0 <= x1
+    const before =
+      label.x1 <= x0 + h * 0.5 && x0 - label.x1 <= h * 3 && label.y1 > c.top && label.y0 < bottom
+    return above || before
+  })
 }
 
 // ─── Nome ────────────────────────────────────────────────────────────────────
@@ -379,15 +422,22 @@ function toIgnoreTerms(terms: string[]): string[] {
     .filter((t) => t.length >= 4)
 }
 
+/** Cifrão, rótulos de atacarejo e código de fardo nunca entram no nome */
+const isNotNameWord = (text: string) =>
+  CURRENCY_ONLY.test(text) ||
+  PACK_CODE.test(cleanWord(text)) ||
+  isLabel(text, RETAIL_LABEL) ||
+  isLabel(text, WHOLESALE_LABEL)
+
 function findName(
   rows: Token[][],
   priceTokens: Set<Token>,
   mainPrice: PriceCandidate | undefined,
   ignoreTerms: string[]
-) {
+): { name: string; height: number } | undefined {
   const phrases: Phrase[] = []
   for (const row of rows) {
-    const remaining = row.filter((t) => !priceTokens.has(t) && !CURRENCY_ONLY.test(t.text))
+    const remaining = row.filter((t) => !priceTokens.has(t) && !isNotNameWord(t.text))
     for (const tokens of splitPhrases(remaining)) {
       const phrase = buildPhrase(tokens, ignoreTerms)
       if (phrase) phrases.push(phrase)
@@ -419,10 +469,12 @@ function findName(
     .sort((a, b) => Math.abs(center(a) - center(best)) - Math.abs(center(b) - center(best)))[0]
 
   const parts = continuation ? [best, continuation].sort((a, b) => a.top - b.top) : [best]
-  return formatProductName(parts.map((p) => p.text).join(' '))
+  return { name: formatProductName(parts.map((p) => p.text).join(' ')), height: best.height }
 }
 
-/** "ARROZ TIO JOÃO TIPO 1 5KG" → "Arroz Tio João Tipo 1 5kg" */
+const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+
+/** "ARROZ TIO JOÃO TIPO1 5KG" → "Arroz Tio João Tipo 1 5kg" */
 export function formatProductName(raw: string): string {
   const words = raw.split(/\s+/).filter(Boolean)
   const formatted = words.map((word, i) => {
@@ -433,8 +485,11 @@ export function formatProductName(raw: string): string {
     }
     const lower = word.toLowerCase()
     if (i > 0 && LOWERCASE_WORDS.has(lower)) return lower
+    // "TIPO1" → "Tipo 1"; códigos curtos ("T1", "C/12") ficam como estão
+    const glued = word.match(/^([A-Za-zÀ-ÿ]{3,})(\d{1,2})$/)
+    if (glued) return `${capitalize(glued[1])} ${glued[2]}`
     if (/\d/.test(word)) return word.toUpperCase()
-    return lower.charAt(0).toUpperCase() + lower.slice(1)
+    return capitalize(word)
   })
 
   let name = ''
@@ -611,12 +666,15 @@ function analyzePass(words: OcrWord[], ignoreTerms: string[]): PassAnalysis {
 
   const rows = groupRows(tokens)
   const candidates = findPriceCandidates(rows)
-  const mainPrice = candidates.reduce<PriceCandidate | undefined>(
-    (best, c) => (!best || c.score > best.score ? c : best),
-    undefined
-  )
+  const highest = (list: PriceCandidate[]) =>
+    list.reduce<PriceCandidate | undefined>((b, c) => (!b || c.score > b.score ? c : b), undefined)
+  // Etiqueta de atacarejo: vale o preço de varejo (1 unidade), mesmo que o de atacado seja maior
+  const retailLabels = rows.flat().filter((t) => isLabel(t.text, RETAIL_LABEL))
+  const retailPrice = highest(candidates.filter((c) => isUnderLabel(c, retailLabels)))
+  const mainPrice = retailPrice ?? highest(candidates)
   const priceTokens = new Set(candidates.flatMap((c) => c.tokens))
-  const name = findName(rows, priceTokens, mainPrice, ignoreTerms)
+  const found = findName(rows, priceTokens, mainPrice, ignoreTerms)
+  const name = found?.name
   if (!mainPrice) return { name }
 
   // Número bem maior que o preço escolhido e que não virou preço = o preço de verdade não foi lido
@@ -624,8 +682,16 @@ function analyzePass(words: OcrWord[], ignoreTerms: string[]): PassAnalysis {
   const unreadBiggerNumber = rows
     .flat()
     .some((t) => !priceTokens.has(t) && /\d/.test(t.text) && height(t) >= priceHeight * 1.5)
+  // Preço por kg/L menor que a descrição é o secundário: o principal não foi lido (nem como número)
+  const minorUnitPrice = mainPrice.unitPrice && found !== undefined && priceHeight < found.height
+  // Tem "Varejo" mas o preço dele não foi lido: o que sobrou é o de atacado
+  const missingRetailPrice = retailLabels.length > 0 && !retailPrice
   const confident =
-    mainPrice.kind !== 'bare' && mainPrice.confidence >= MIN_PRICE_CONFIDENCE && !unreadBiggerNumber
+    mainPrice.kind !== 'bare' &&
+    mainPrice.confidence >= MIN_PRICE_CONFIDENCE &&
+    !unreadBiggerNumber &&
+    !minorUnitPrice &&
+    !missingRetailPrice
 
   return { name, price: { cents: mainPrice.cents, confident } }
 }
@@ -642,7 +708,8 @@ export function hasConfidentPrice(words: OcrWord[]): boolean {
  * primeira que tiver um, o preço da primeira com leitura confiável.
  *
  * Preço: o de fonte maior vence; preço por kg/L e o "DE" de promoções são
- * penalizados; leitura duvidosa é descartada.
+ * penalizados; em etiqueta de atacarejo vale o de varejo (1 unidade); leitura
+ * duvidosa é descartada.
  * Nome: o trecho de texto mais destacado (preferindo o que fica acima do preço),
  * juntando uma segunda linha quando a descrição quebra.
  */
