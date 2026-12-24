@@ -23,8 +23,7 @@ export function SuggestionHint({ data, onApply }: SuggestionHintProps) {
       <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
         <Tag className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         <span className="truncate">
-          <strong>{formatCurrency(minPrice)}</strong>
-          {' '}no {bestStoreNames.join(', ')}
+          <strong>{formatCurrency(minPrice)}</strong> no {bestStoreNames.join(', ')}
           {avgPrice !== minPrice && (
             <span className="text-muted-foreground"> · média {formatCurrency(avgPrice)}</span>
           )}

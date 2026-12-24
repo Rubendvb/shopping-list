@@ -1,7 +1,19 @@
 'use client'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BarChart3, ListChecks, ShoppingCart, Tag, History, Settings, Menu, X, Building2, TrendingDown, Search } from 'lucide-react'
+import {
+  BarChart3,
+  ListChecks,
+  ShoppingCart,
+  Tag,
+  History,
+  Settings,
+  Menu,
+  X,
+  Building2,
+  TrendingDown,
+  Search,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Badge } from '@/components/ui/badge'
@@ -56,7 +68,10 @@ export function Sidebar() {
 
         <nav className="flex-1 p-4 space-y-1">
           <button
-            onClick={() => { openSearch(); setOpen(false) }}
+            onClick={() => {
+              openSearch()
+              setOpen(false)
+            }}
             className="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors text-[var(--sidebar-foreground)] hover:bg-[var(--accent)] w-full cursor-pointer mb-1"
           >
             <Search className="h-4 w-4 shrink-0" />

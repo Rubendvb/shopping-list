@@ -2,6 +2,27 @@ const STATIC_CACHE = 'listafacil-static-v2'
 const PAGES_CACHE = 'listafacil-pages-v2'
 const STATIC_ORIGINS = ['/_next/static/', '/icons/']
 
+// Error responses (and redirects) are returned to the page but never stored: static files are
+// cache-first, so a stored error would be served forever.
+function store(event, cacheName, response) {
+  if (!response.ok) return
+  const clone = response.clone()
+  event.waitUntil(caches.open(cacheName).then((c) => c.put(event.request, clone)))
+}
+
+// Previous versions stored errors too. Removing only those keeps the good pages available
+// offline, which renaming the caches would not.
+async function removeStoredErrors(cacheName) {
+  const cache = await caches.open(cacheName)
+  const requests = await cache.keys()
+  await Promise.all(
+    requests.map(async (request) => {
+      const response = await cache.match(request)
+      if (response && !response.ok) await cache.delete(request)
+    })
+  )
+}
+
 self.addEventListener('install', () => self.skipWaiting())
 
 self.addEventListener('activate', (event) => {
@@ -10,6 +31,7 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) => Promise.all(keys.filter((k) => !current.has(k)).map((k) => caches.delete(k))))
+      .then(() => Promise.all([...current].map(removeStoredErrors)))
       .then(() => self.clients.claim())
   )
 })
@@ -30,8 +52,7 @@ self.addEventListener('fetch', (event) => {
         (cached) =>
           cached ||
           fetch(request).then((res) => {
-            const clone = res.clone()
-            caches.open(STATIC_CACHE).then((c) => c.put(request, clone))
+            store(event, STATIC_CACHE, res)
             return res
           })
       )
@@ -44,11 +65,26 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          const clone = res.clone()
-          caches.open(PAGES_CACHE).then((c) => c.put(request, clone))
+          store(event, PAGES_CACHE, res)
           return res
         })
         .catch(() => caches.match(request).then((cached) => cached || caches.match('/dashboard')))
     )
   }
+})
+
+// Sent by PwaRegister for every page opened, including by a click inside the app, which does not
+// go through the 'navigate' branch above.
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'CACHE_PAGE') return
+  const { url } = event.data
+  event.waitUntil(
+    fetch(url)
+      .then(async (res) => {
+        if (res.ok) await (await caches.open(PAGES_CACHE)).put(url, res)
+      })
+      .catch(() => {
+        /* offline: keep the copy already stored */
+      })
+  )
 })

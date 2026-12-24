@@ -3,12 +3,7 @@ import { useState } from 'react'
 import { formatCurrency } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import {
   Select,
   SelectContent,
@@ -26,9 +21,18 @@ import { Skeleton } from '@/components/ui/skeleton'
 import type { Period, TopItem } from '@/hooks/use-statistics'
 
 const monthNames: Record<string, string> = {
-  '01': 'Jan', '02': 'Fev', '03': 'Mar', '04': 'Abr',
-  '05': 'Mai', '06': 'Jun', '07': 'Jul', '08': 'Ago',
-  '09': 'Set', '10': 'Out', '11': 'Nov', '12': 'Dez',
+  '01': 'Jan',
+  '02': 'Fev',
+  '03': 'Mar',
+  '04': 'Abr',
+  '05': 'Mai',
+  '06': 'Jun',
+  '07': 'Jul',
+  '08': 'Ago',
+  '09': 'Set',
+  '10': 'Out',
+  '11': 'Nov',
+  '12': 'Dez',
 }
 
 export default function EstatisticasPage() {
@@ -59,36 +63,37 @@ export default function EstatisticasPage() {
     totalSavings,
   } = useStatistics(period)
 
-  if (!mounted) return (
-    <div className="space-y-8">
-      <div className="flex items-center justify-between gap-4">
-        <Skeleton className="h-8 w-32" />
-        <Skeleton className="h-9 w-44 rounded-md" />
+  if (!mounted)
+    return (
+      <div className="space-y-8">
+        <div className="flex items-center justify-between gap-4">
+          <Skeleton className="h-8 w-32" />
+          <Skeleton className="h-9 w-44 rounded-md" />
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Card key={i}>
+              <CardContent className="p-4 space-y-2">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-7 w-20" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+        <div className="grid gap-6 lg:grid-cols-2">
+          {Array.from({ length: 2 }).map((_, i) => (
+            <Card key={i}>
+              <CardContent className="p-4 space-y-3 pt-6">
+                <Skeleton className="h-4 w-36 mb-2" />
+                {Array.from({ length: 4 }).map((_, j) => (
+                  <Skeleton key={j} className="h-4 w-full" />
+                ))}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       </div>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Card key={i}>
-            <CardContent className="p-4 space-y-2">
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="h-7 w-20" />
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        {Array.from({ length: 2 }).map((_, i) => (
-          <Card key={i}>
-            <CardContent className="p-4 space-y-3 pt-6">
-              <Skeleton className="h-4 w-36 mb-2" />
-              {Array.from({ length: 4 }).map((_, j) => (
-                <Skeleton key={j} className="h-4 w-full" />
-              ))}
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    </div>
-  )
+    )
 
   if (!hasData) {
     return (
@@ -118,7 +123,13 @@ export default function EstatisticasPage() {
       ? categories.find((c) => c.name === dialogItem.category)?.id
       : undefined
     const listName = lists.find((l) => l.id === selectedListId)?.name ?? ''
-    addItem({ listId: selectedListId, name: dialogItem.name, quantity: 1, categoryId, priority: 'MEDIUM' })
+    addItem({
+      listId: selectedListId,
+      name: dialogItem.name,
+      quantity: 1,
+      categoryId,
+      priority: 'MEDIUM',
+    })
     toast(`"${dialogItem.name}" adicionado em ${listName}`, 'success')
     setDialogItem(null)
     setSelectedListId('')
@@ -138,7 +149,13 @@ export default function EstatisticasPage() {
       const categoryId = item.category
         ? categories.find((c) => c.name === item.category)?.id
         : undefined
-      const ok = addItem({ listId: addAllListId, name: item.name, quantity: 1, categoryId, priority: 'MEDIUM' })
+      const ok = addItem({
+        listId: addAllListId,
+        name: item.name,
+        quantity: 1,
+        categoryId,
+        priority: 'MEDIUM',
+      })
       if (ok) added++
       else skipped++
     }
@@ -221,7 +238,9 @@ export default function EstatisticasPage() {
             <Card className="border-green-200 dark:border-green-900">
               <CardContent className="p-4 flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-[var(--muted-foreground)]">Economia estimada pelo Comparador</p>
+                  <p className="text-xs text-[var(--muted-foreground)]">
+                    Economia estimada pelo Comparador
+                  </p>
                   <p className="text-xl font-bold mt-1 text-green-600 dark:text-green-400">
                     {formatCurrency(Math.round(totalSavings))}
                   </p>
@@ -267,14 +286,19 @@ export default function EstatisticasPage() {
                     const [, m] = month.split('-')
                     return (
                       <div key={month} className="flex-1 flex flex-col items-center gap-1">
-                        <span className="text-[var(--muted-foreground)]" style={{ fontSize: '10px' }}>
+                        <span
+                          className="text-[var(--muted-foreground)]"
+                          style={{ fontSize: '10px' }}
+                        >
                           {formatCurrency(total)}
                         </span>
                         <div
                           className="w-full bg-[var(--primary)] rounded-t opacity-80 hover:opacity-100 transition-opacity"
                           style={{ height: `${(total / maxMonthly) * 100}px`, minHeight: '4px' }}
                         />
-                        <span className="text-xs text-[var(--muted-foreground)]">{monthNames[m]}</span>
+                        <span className="text-xs text-[var(--muted-foreground)]">
+                          {monthNames[m]}
+                        </span>
                       </div>
                     )
                   })}
@@ -365,7 +389,8 @@ export default function EstatisticasPage() {
           ) : (
             <div className="space-y-4 mt-2">
               <p className="text-sm">
-                Adicionando <span className="font-semibold">{suggestions.length} sugestões</span> em:
+                Adicionando <span className="font-semibold">{suggestions.length} sugestões</span>{' '}
+                em:
               </p>
               <Select value={addAllListId} onValueChange={setAddAllListId}>
                 <SelectTrigger>
@@ -380,7 +405,11 @@ export default function EstatisticasPage() {
                 </SelectContent>
               </Select>
               <div className="flex gap-2">
-                <Button variant="outline" className="flex-1" onClick={() => setAddAllDialogOpen(false)}>
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => setAddAllDialogOpen(false)}
+                >
                   Cancelar
                 </Button>
                 <Button className="flex-1" onClick={confirmAddAll} disabled={!addAllListId}>
@@ -426,7 +455,11 @@ export default function EstatisticasPage() {
                 <Button variant="outline" className="flex-1" onClick={() => setDialogItem(null)}>
                   Cancelar
                 </Button>
-                <Button className="flex-1" onClick={confirmAddSuggestion} disabled={!selectedListId}>
+                <Button
+                  className="flex-1"
+                  onClick={confirmAddSuggestion}
+                  disabled={!selectedListId}
+                >
                   Adicionar
                 </Button>
               </div>

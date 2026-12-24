@@ -1,42 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { createStore } from 'zustand/vanilla'
-import { createPricesSlice } from './prices-slice'
-import type { AppStore } from '../store-types'
-
-function createTestStore() {
-  return createStore<AppStore>()((set, get, api) => ({
-    ...createPricesSlice(set, get, api),
-
-    // ── stubs ───────────────────────────────────────────────────────────────
-    lists: [],
-    items: [],
-    history: [],
-    categories: [],
-    stores: [],
-
-    addList: vi.fn(),
-    updateList: vi.fn(),
-    deleteList: vi.fn(),
-    completeList: vi.fn(),
-    duplicateList: vi.fn(() => 'new-id'),
-
-    addItem: vi.fn(() => true),
-    updateItem: vi.fn(() => true),
-    deleteItem: vi.fn(),
-    reorderItems: vi.fn(),
-
-    addCategory: vi.fn(),
-    deleteCategory: vi.fn(),
-    addStore: vi.fn(),
-    deleteStore: vi.fn(),
-
-    saveListAsTemplate: vi.fn(),
-    deleteUserTemplate: vi.fn(),
-    userTemplates: [],
-
-    importData: vi.fn(),
-  }))
-}
+import { describe, it, expect, beforeEach } from 'vitest'
+import { resetAppStore } from '@/test/reset-app-store'
 
 function makeRecord(id: string, recordedAt: string) {
   return {
@@ -56,10 +19,10 @@ function daysAgo(n: number): string {
 }
 
 describe('cleanPriceHistory', () => {
-  let store: ReturnType<typeof createTestStore>
+  let store: ReturnType<typeof resetAppStore>
 
   beforeEach(() => {
-    store = createTestStore()
+    store = resetAppStore()
   })
 
   it('removes records older than the cutoff and returns the count', () => {
@@ -82,10 +45,7 @@ describe('cleanPriceHistory', () => {
 
   it('keeps all records when none exceed the cutoff', () => {
     store.setState({
-      priceHistory: [
-        makeRecord('r1', daysAgo(10)),
-        makeRecord('r2', daysAgo(20)),
-      ],
+      priceHistory: [makeRecord('r1', daysAgo(10)), makeRecord('r2', daysAgo(20))],
     })
 
     const removed = store.getState().cleanPriceHistory(90)
@@ -96,10 +56,7 @@ describe('cleanPriceHistory', () => {
 
   it('removes all records when all exceed the cutoff', () => {
     store.setState({
-      priceHistory: [
-        makeRecord('r1', daysAgo(200)),
-        makeRecord('r2', daysAgo(150)),
-      ],
+      priceHistory: [makeRecord('r1', daysAgo(200)), makeRecord('r2', daysAgo(150))],
     })
 
     const removed = store.getState().cleanPriceHistory(30)
@@ -122,7 +79,13 @@ describe('cleanPriceHistory', () => {
     store.setState({
       priceHistory: [makeRecord('r1', daysAgo(100))],
       productPrices: [
-        { productKey: 'arroz', productName: 'Arroz', storeId: 'store-1', price: 1000, updatedAt: daysAgo(5) },
+        {
+          productKey: 'arroz',
+          productName: 'Arroz',
+          storeId: 'store-1',
+          price: 1000,
+          updatedAt: daysAgo(5),
+        },
       ],
     })
 

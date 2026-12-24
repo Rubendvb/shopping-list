@@ -17,7 +17,14 @@ interface BudgetCardProps {
   progress: number
 }
 
-export function BudgetCard({ list, estimated, actual, purchased, total, progress }: BudgetCardProps) {
+export function BudgetCard({
+  list,
+  estimated,
+  actual,
+  purchased,
+  total,
+  progress,
+}: BudgetCardProps) {
   const overBudget = list.budget && estimated > list.budget
   const budgetUsedPct = list.budget ? Math.round((estimated / list.budget) * 100) : 0
   const budgetDiff = list.budget ? Math.round(estimated) - list.budget : 0

@@ -39,7 +39,9 @@ export function useConfirm() {
   const ConfirmDialogNode = state
     ? React.createElement(ConfirmDialog, {
         open: state.open,
-        onOpenChange: (open: boolean) => { if (!open) handleCancel() },
+        onOpenChange: (open: boolean) => {
+          if (!open) handleCancel()
+        },
         title: state.options.title,
         description: state.options.description,
         confirmLabel: state.options.confirmLabel,

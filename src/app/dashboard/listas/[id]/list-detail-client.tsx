@@ -51,17 +51,11 @@ import { useListActions } from '@/hooks/use-list-actions'
 import { useShareList } from '@/hooks/use-share-list'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import type { Item } from '@/types'
 import { BudgetCard } from './components/budget-card'
 import { ItemList } from './components/item-list'
-import { priorityOrder } from './components/item-card'
 import { EditItemDialog } from './components/edit-item-dialog'
 import { EditListDialog } from './components/edit-list-dialog'
 import { AddItemForm } from './components/add-item-form'
@@ -90,28 +84,38 @@ export function ListDetailClient({ listId }: { listId: string }) {
     if (typeof window === 'undefined') return ''
     try {
       const s = sessionStorage.getItem(`listafacil:list-filters:${listId}`)
-      return s ? (JSON.parse(s) as Record<string, string>).search ?? '' : ''
-    } catch { return '' }
+      return s ? ((JSON.parse(s) as Record<string, string>).search ?? '') : ''
+    } catch {
+      return ''
+    }
   })
   const [filterCategory, setFilterCategory] = useState(() => {
     if (typeof window === 'undefined') return 'all'
     try {
       const s = sessionStorage.getItem(`listafacil:list-filters:${listId}`)
-      return s ? (JSON.parse(s) as Record<string, string>).filterCategory ?? 'all' : 'all'
-    } catch { return 'all' }
+      return s ? ((JSON.parse(s) as Record<string, string>).filterCategory ?? 'all') : 'all'
+    } catch {
+      return 'all'
+    }
   })
   const [filterStatus, setFilterStatus] = useState<StatusFilter>(() => {
     if (typeof window === 'undefined') return 'all'
     try {
       const s = sessionStorage.getItem(`listafacil:list-filters:${listId}`)
-      return s ? ((JSON.parse(s) as Record<string, string>).filterStatus ?? 'all') as StatusFilter : 'all'
-    } catch { return 'all' }
+      return s
+        ? (((JSON.parse(s) as Record<string, string>).filterStatus ?? 'all') as StatusFilter)
+        : 'all'
+    } catch {
+      return 'all'
+    }
   })
   const [sortBy, setSortBy] = useState<SortMode>(() => {
     if (typeof window === 'undefined') return 'priority'
     try {
       return (localStorage.getItem(`listafacil:sort:${listId}`) as SortMode) || 'priority'
-    } catch { return 'priority' }
+    } catch {
+      return 'priority'
+    }
   })
 
   useEffect(() => {
@@ -127,7 +131,8 @@ export function ListDetailClient({ listId }: { listId: string }) {
 
   // ── local UI state ─────────────────────────────────────────────────────────
   const [shoppingMode, setShoppingMode] = useState(
-    () => typeof window !== 'undefined' && sessionStorage.getItem(`shopping-mode-${listId}`) === 'true'
+    () =>
+      typeof window !== 'undefined' && sessionStorage.getItem(`shopping-mode-${listId}`) === 'true'
   )
   const [selectionMode, setSelectionMode] = useState(false)
   const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set())
@@ -200,7 +205,10 @@ export function ListDetailClient({ listId }: { listId: string }) {
       setShoppingMode((prev) => {
         const next = !prev
         sessionStorage.setItem(`shopping-mode-${listId}`, String(next))
-        if (next) { setSelectionMode(false); setSelectedItems(new Set()) }
+        if (next) {
+          setSelectionMode(false)
+          setSelectedItems(new Set())
+        }
         return next
       })
     }
@@ -233,52 +241,58 @@ export function ListDetailClient({ listId }: { listId: string }) {
     }, [])
 
     const newAll = [...allSorted]
-    positions.forEach((pos, i) => { newAll[pos] = newFiltered[i] })
+    positions.forEach((pos, i) => {
+      newAll[pos] = newFiltered[i]
+    })
 
-    storeReorderItems(listId, newAll.map((i) => i.id))
+    storeReorderItems(
+      listId,
+      newAll.map((i) => i.id)
+    )
   }
 
   // ── skeleton / not found ──────────────────────────────────────────────────
-  if (!mounted) return (
-    <div className="space-y-6 pb-6">
-      <div className="flex items-start gap-3">
-        <Skeleton className="h-9 w-9 shrink-0 rounded-md" />
-        <div className="flex-1 space-y-1.5">
-          <Skeleton className="h-7 w-48" />
-          <Skeleton className="h-4 w-32" />
-        </div>
-        <Skeleton className="h-9 w-24 rounded-md" />
-      </div>
-      <Card>
-        <CardContent className="p-4 space-y-3">
-          <div className="flex justify-between">
-            <Skeleton className="h-4 w-24" />
-            <Skeleton className="h-4 w-20" />
+  if (!mounted)
+    return (
+      <div className="space-y-6 pb-6">
+        <div className="flex items-start gap-3">
+          <Skeleton className="h-9 w-9 shrink-0 rounded-md" />
+          <div className="flex-1 space-y-1.5">
+            <Skeleton className="h-7 w-48" />
+            <Skeleton className="h-4 w-32" />
           </div>
-          <Skeleton className="h-2 w-full rounded-full" />
-        </CardContent>
-      </Card>
-      <div className="flex gap-2">
-        <Skeleton className="h-9 flex-1 rounded-md" />
-        <Skeleton className="h-9 w-40 rounded-md" />
-        <Skeleton className="h-9 w-36 rounded-md" />
+          <Skeleton className="h-9 w-24 rounded-md" />
+        </div>
+        <Card>
+          <CardContent className="p-4 space-y-3">
+            <div className="flex justify-between">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-4 w-20" />
+            </div>
+            <Skeleton className="h-2 w-full rounded-full" />
+          </CardContent>
+        </Card>
+        <div className="flex gap-2">
+          <Skeleton className="h-9 flex-1 rounded-md" />
+          <Skeleton className="h-9 w-40 rounded-md" />
+          <Skeleton className="h-9 w-36 rounded-md" />
+        </div>
+        <div className="space-y-2">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Card key={i}>
+              <CardContent className="p-3 flex items-center gap-3">
+                <Skeleton className="h-5 w-5 shrink-0 rounded-full" />
+                <div className="flex-1 space-y-1">
+                  <Skeleton className="h-4 w-36" />
+                  <Skeleton className="h-3 w-20" />
+                </div>
+                <Skeleton className="h-4 w-16" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       </div>
-      <div className="space-y-2">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Card key={i}>
-            <CardContent className="p-3 flex items-center gap-3">
-              <Skeleton className="h-5 w-5 shrink-0 rounded-full" />
-              <div className="flex-1 space-y-1">
-                <Skeleton className="h-4 w-36" />
-                <Skeleton className="h-3 w-20" />
-              </div>
-              <Skeleton className="h-4 w-16" />
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    </div>
-  )
+    )
   if (!list) notFound()
 
   const estimated = calcEstimated(listItems)
@@ -288,7 +302,9 @@ export function ListDetailClient({ listId }: { listId: string }) {
   const isDraggable = sortBy === 'manual' && !shoppingMode && !list.isCompleted && !selectionMode
 
   return (
-    <div className={`space-y-6 ${(shoppingMode || list.isCompleted) && !selectionMode ? 'pb-6' : 'pb-24 md:pb-6'}`}>
+    <div
+      className={`space-y-6 ${(shoppingMode || list.isCompleted) && !selectionMode ? 'pb-6' : 'pb-24 md:pb-6'}`}
+    >
       {/* Header */}
       <div className="flex items-start gap-3">
         <Button
@@ -328,24 +344,47 @@ export function ListDetailClient({ listId }: { listId: string }) {
             <>
               <div className="hidden md:flex items-center gap-1.5">
                 {!list.isCompleted && (
-                  <Button variant="ghost" size="icon" onClick={() => setEditListOpen(true)} aria-label="Editar lista">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setEditListOpen(true)}
+                    aria-label="Editar lista"
+                  >
                     <Pencil className="h-4 w-4" />
                   </Button>
                 )}
-                <Button variant="ghost" size="icon" onClick={actions.handleDuplicateList} aria-label="Duplicar lista">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={actions.handleDuplicateList}
+                  aria-label="Duplicar lista"
+                >
                   <Copy className="h-4 w-4" />
                 </Button>
-                <Button variant="ghost" size="icon" onClick={shareList} aria-label="Compartilhar lista">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={shareList}
+                  aria-label="Compartilhar lista"
+                >
                   <Share2 className="h-4 w-4" />
                 </Button>
-                <Button variant="ghost" size="icon" onClick={actions.handlePrint} aria-label="Imprimir lista">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={actions.handlePrint}
+                  aria-label="Imprimir lista"
+                >
                   <Printer className="h-4 w-4" />
                 </Button>
                 {!list.isCompleted && (
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => { setTemplateName(list.name); setSaveTemplateOpen(true) }}
+                    onClick={() => {
+                      setTemplateName(list.name)
+                      setSaveTemplateOpen(true)
+                    }}
                     aria-label="Salvar como template"
                   >
                     <LayoutTemplate className="h-4 w-4" />
@@ -354,7 +393,12 @@ export function ListDetailClient({ listId }: { listId: string }) {
               </div>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="md:hidden" aria-label="Mais opções">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="md:hidden"
+                    aria-label="Mais opções"
+                  >
                     <MoreVertical className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
@@ -381,7 +425,12 @@ export function ListDetailClient({ listId }: { listId: string }) {
                   {!list.isCompleted && (
                     <>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => { setTemplateName(list.name); setSaveTemplateOpen(true) }}>
+                      <DropdownMenuItem
+                        onClick={() => {
+                          setTemplateName(list.name)
+                          setSaveTemplateOpen(true)
+                        }}
+                      >
                         <LayoutTemplate className="h-4 w-4" />
                         Salvar como template
                       </DropdownMenuItem>
@@ -412,12 +461,19 @@ export function ListDetailClient({ listId }: { listId: string }) {
       {shoppingMode && (
         <div className="space-y-2 print:hidden">
           <div className="flex justify-between text-sm text-[var(--muted-foreground)]">
-            <span>{purchased}/{listItems.length} itens</span>
+            <span>
+              {purchased}/{listItems.length} itens
+            </span>
             <span>{Math.round(progress)}%</span>
           </div>
           <Progress value={progress} />
           {listItems.some((i) => !i.isPurchased) && (
-            <Button variant="outline" size="sm" className="w-full" onClick={actions.markAllAsPurchased}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full"
+              onClick={actions.markAllAsPurchased}
+            >
               <CheckCircle2 className="h-4 w-4" />
               Marcar todos como comprado
             </Button>
@@ -441,9 +497,15 @@ export function ListDetailClient({ listId }: { listId: string }) {
 
       {/* Print-only summary */}
       <div className="hidden print:flex justify-between text-sm border-b border-[var(--border)] pb-2">
-        <span>{purchased}/{listItems.length} itens comprados</span>
-        {actual > 0 && <span className="font-medium">Total pago: {formatCurrency(Math.round(actual))}</span>}
-        {actual === 0 && estimated > 0 && <span className="font-medium">Estimado: {formatCurrency(Math.round(estimated))}</span>}
+        <span>
+          {purchased}/{listItems.length} itens comprados
+        </span>
+        {actual > 0 && (
+          <span className="font-medium">Total pago: {formatCurrency(Math.round(actual))}</span>
+        )}
+        {actual === 0 && estimated > 0 && (
+          <span className="font-medium">Estimado: {formatCurrency(Math.round(estimated))}</span>
+        )}
       </div>
 
       {/* Filters */}
@@ -460,7 +522,10 @@ export function ListDetailClient({ listId }: { listId: string }) {
             />
             {search && (
               <button
-                onClick={() => { setSearch(''); searchInputRef.current?.focus() }}
+                onClick={() => {
+                  setSearch('')
+                  searchInputRef.current?.focus()
+                }}
                 aria-label="Limpar busca"
                 className="absolute right-0 top-0 h-full px-2.5 flex items-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
               >
@@ -546,7 +611,10 @@ export function ListDetailClient({ listId }: { listId: string }) {
           aria-live="polite"
           className="rounded-xl border border-green-500/40 bg-green-50 dark:bg-green-950/40 p-4 flex items-center gap-3 animate-in fade-in slide-in-from-bottom-2 duration-300 motion-reduce:animate-none print:hidden"
         >
-          <Trophy className="h-6 w-6 text-green-600 dark:text-green-400 shrink-0" aria-hidden="true" />
+          <Trophy
+            className="h-6 w-6 text-green-600 dark:text-green-400 shrink-0"
+            aria-hidden="true"
+          />
           <div className="flex-1 min-w-0">
             <p className="font-semibold text-green-800 dark:text-green-300 text-sm">
               Todos os itens comprados!
@@ -593,11 +661,7 @@ export function ListDetailClient({ listId }: { listId: string }) {
         onClose={() => setEditingItem(null)}
       />
 
-      <EditListDialog
-        list={list}
-        open={editListOpen}
-        onOpenChange={setEditListOpen}
-      />
+      <EditListDialog list={list} open={editListOpen} onOpenChange={setEditListOpen} />
 
       <ConfirmDialog
         open={confirmCompleteOpen}
@@ -661,42 +725,51 @@ export function ListDetailClient({ listId }: { listId: string }) {
       </Dialog>
 
       {/* Floating batch action bar */}
-      {selectionMode && !shoppingMode && !list.isCompleted && mounted && createPortal(
-        <div className="fixed bottom-0 left-0 right-0 md:left-64 z-50 bg-[var(--background)] border-t border-[var(--border)] shadow-lg">
-          <div className="px-4 py-3 flex items-center gap-2">
-            <span className="text-sm text-[var(--muted-foreground)] flex-1">
-              {selectedItems.size} selecionado{selectedItems.size !== 1 ? 's' : ''}
-            </span>
-            <Button variant="ghost" size="sm" onClick={selectAll}>
-              {filtered.filter((i) => !i.isPurchased).length > 0 &&
-              filtered.filter((i) => !i.isPurchased).every((i) => selectedItems.has(i.id))
-                ? 'Desmarcar'
-                : 'Todos'}
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => actions.markSelectedAsPurchased(selectedItems, exitSelectionMode)}
-              disabled={selectedItems.size === 0}
-            >
-              <CheckCircle2 className="h-4 w-4" />
-              <span className="hidden sm:inline">Marcar</span>
-            </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => setConfirmBatchDeleteOpen(true)}
-              disabled={selectedItems.size === 0}
-            >
-              <Trash2 className="h-4 w-4" />
-              <span className="hidden sm:inline">Excluir</span>
-            </Button>
-            <Button variant="outline" size="icon" onClick={exitSelectionMode} aria-label="Cancelar seleção">
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>,
-        document.body
-      )}
+      {selectionMode &&
+        !shoppingMode &&
+        !list.isCompleted &&
+        mounted &&
+        createPortal(
+          <div className="fixed bottom-0 left-0 right-0 md:left-64 z-50 bg-[var(--background)] border-t border-[var(--border)] shadow-lg">
+            <div className="px-4 py-3 flex items-center gap-2">
+              <span className="text-sm text-[var(--muted-foreground)] flex-1">
+                {selectedItems.size} selecionado{selectedItems.size !== 1 ? 's' : ''}
+              </span>
+              <Button variant="ghost" size="sm" onClick={selectAll}>
+                {filtered.filter((i) => !i.isPurchased).length > 0 &&
+                filtered.filter((i) => !i.isPurchased).every((i) => selectedItems.has(i.id))
+                  ? 'Desmarcar'
+                  : 'Todos'}
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => actions.markSelectedAsPurchased(selectedItems, exitSelectionMode)}
+                disabled={selectedItems.size === 0}
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                <span className="hidden sm:inline">Marcar</span>
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setConfirmBatchDeleteOpen(true)}
+                disabled={selectedItems.size === 0}
+              >
+                <Trash2 className="h-4 w-4" />
+                <span className="hidden sm:inline">Excluir</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={exitSelectionMode}
+                aria-label="Cancelar seleção"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   )
 }

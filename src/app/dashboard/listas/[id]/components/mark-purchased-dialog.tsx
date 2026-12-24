@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { ShoppingCart } from 'lucide-react'
 import {
   Dialog,
@@ -21,27 +21,30 @@ interface MarkPurchasedDialogProps {
   onCancel: () => void
 }
 
-export function MarkPurchasedDialog({ item, onConfirm, onCancel }: MarkPurchasedDialogProps) {
-  const [price, setPrice] = useState<number | undefined>(item?.estimatedPrice)
-  const [notes, setNotes] = useState<string>(item?.notes ?? '')
-
-  useEffect(() => {
-    setPrice(item?.estimatedPrice)
-    setNotes(item?.notes ?? '')
-  }, [item?.id, item?.estimatedPrice, item?.notes])
-
+export function MarkPurchasedDialog({ item, ...props }: MarkPurchasedDialogProps) {
   if (!item) return null
+  // The key remounts the dialog for each item, so price and notes start from its data
+  return <MarkPurchasedContent key={item.id} item={item} {...props} />
+}
+
+function MarkPurchasedContent({
+  item,
+  onConfirm,
+  onCancel,
+}: MarkPurchasedDialogProps & { item: Item }) {
+  const [price, setPrice] = useState<number | undefined>(item.estimatedPrice)
+  const [notes, setNotes] = useState<string>(item.notes ?? '')
 
   function handleConfirm() {
-    onConfirm(item!.id, price, notes.trim() || undefined)
+    onConfirm(item.id, price, notes.trim() || undefined)
   }
 
   function handleSkip() {
-    onConfirm(item!.id, undefined, notes.trim() || undefined)
+    onConfirm(item.id, undefined, notes.trim() || undefined)
   }
 
   return (
-    <Dialog open={!!item} onOpenChange={(open) => !open && onCancel()}>
+    <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <div className="flex items-center gap-2">
@@ -49,8 +52,8 @@ export function MarkPurchasedDialog({ item, onConfirm, onCancel }: MarkPurchased
             <DialogTitle>Marcar como comprado</DialogTitle>
           </div>
           <DialogDescription className="pt-1">
-            <span className="font-medium text-[var(--foreground)]">{item.name}</span>
-            {' '}não tem preço real registrado. Informe o valor pago ou prossiga sem preço.
+            <span className="font-medium text-[var(--foreground)]">{item.name}</span> não tem preço
+            real registrado. Informe o valor pago ou prossiga sem preço.
           </DialogDescription>
         </DialogHeader>
 

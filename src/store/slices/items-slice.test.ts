@@ -1,65 +1,26 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { createStore } from 'zustand/vanilla'
-import { createItemsSlice } from './items-slice'
+import { describe, it, expect, beforeEach } from 'vitest'
+import { resetAppStore } from '@/test/reset-app-store'
 import type { AppStore } from '../store-types'
-
-// ─── minimal test store ───────────────────────────────────────────────────────
-// Bootstraps only the items slice plus the price state fields it reads/writes.
-// All other slices are stubbed out with no-ops.
-
-function createTestStore() {
-  return createStore<AppStore>()((set, get, api) => ({
-    ...createItemsSlice(set, get, api),
-
-    // ── price state (read + written by items-slice) ─────────────────────────
-    productPrices: [],
-    priceHistory: [],
-
-    // ── stubs ───────────────────────────────────────────────────────────────
-    lists: [],
-    history: [],
-    categories: [],
-    stores: [],
-
-    addList: vi.fn(),
-    updateList: vi.fn(),
-    deleteList: vi.fn(),
-    completeList: vi.fn(),
-    duplicateList: vi.fn(() => 'new-id'),
-
-    addCategory: vi.fn(),
-    deleteCategory: vi.fn(),
-    addStore: vi.fn(),
-    deleteStore: vi.fn(),
-
-    getProductBestPrice: vi.fn(() => null),
-    updateProductPrice: vi.fn(),
-    addProductPrice: vi.fn(() => true),
-    removeProductPrice: vi.fn(),
-
-    importData: vi.fn(),
-  }))
-}
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
 type AddItemOverrides = Omit<Parameters<AppStore['addItem']>[0], 'listId'>
 
-function addItem(store: ReturnType<typeof createTestStore>, overrides: AddItemOverrides) {
+function addItem(store: ReturnType<typeof resetAppStore>, overrides: AddItemOverrides) {
   return store.getState().addItem({ listId: 'list-1', quantity: 1, ...overrides })
 }
 
-function firstItem(store: ReturnType<typeof createTestStore>) {
+function firstItem(store: ReturnType<typeof resetAppStore>) {
   return store.getState().items[0]
 }
 
 // ─── updateItem — price field clearing ───────────────────────────────────────
 
 describe('updateItem — clearing prices', () => {
-  let store: ReturnType<typeof createTestStore>
+  let store: ReturnType<typeof resetAppStore>
 
   beforeEach(() => {
-    store = createTestStore()
+    store = resetAppStore()
   })
 
   it('clears estimatedPrice when key is present with undefined value', () => {
@@ -107,10 +68,10 @@ describe('updateItem — clearing prices', () => {
 
 describe('updateItem — productPrices sync', () => {
   const STORE_ID = 'store-x'
-  let store: ReturnType<typeof createTestStore>
+  let store: ReturnType<typeof resetAppStore>
 
   beforeEach(() => {
-    store = createTestStore()
+    store = resetAppStore()
   })
 
   it('syncs actualPrice to productPrices when a new actualPrice is set', () => {
@@ -119,9 +80,9 @@ describe('updateItem — productPrices sync', () => {
 
     store.getState().updateItem(item.id, { isPurchased: true, actualPrice: 15 })
 
-    const entry = store.getState().productPrices.find(
-      (p) => p.productKey === 'arroz' && p.storeId === STORE_ID
-    )
+    const entry = store
+      .getState()
+      .productPrices.find((p) => p.productKey === 'arroz' && p.storeId === STORE_ID)
     expect(entry?.price).toBe(1500)
   })
 
@@ -147,9 +108,9 @@ describe('updateItem — productPrices sync', () => {
     // Edit dialog: passes same actualPrice (unchanged) + new estimatedPrice
     store.getState().updateItem(item.id, { estimatedPrice: 7, actualPrice: 9 })
 
-    const entry = store.getState().productPrices.find(
-      (p) => p.productKey === 'sal' && p.storeId === STORE_ID
-    )
+    const entry = store
+      .getState()
+      .productPrices.find((p) => p.productKey === 'sal' && p.storeId === STORE_ID)
     // estimatedPrice (7 reais = 700 cents) should win because actualPrice didn't change
     expect(entry?.price).toBe(700)
   })
@@ -161,9 +122,9 @@ describe('updateItem — productPrices sync', () => {
     // Both prices in the same update, actualPrice is new
     store.getState().updateItem(item.id, { estimatedPrice: 7, actualPrice: 9 })
 
-    const entry = store.getState().productPrices.find(
-      (p) => p.productKey === 'sal' && p.storeId === STORE_ID
-    )
+    const entry = store
+      .getState()
+      .productPrices.find((p) => p.productKey === 'sal' && p.storeId === STORE_ID)
     expect(entry?.price).toBe(900) // actualPrice (9 reais = 900 cents)
   })
 
@@ -184,5 +145,91 @@ describe('updateItem — productPrices sync', () => {
     store.getState().updateItem(item.id, { estimatedPrice: undefined })
 
     expect(store.getState().productPrices.length).toBe(countBefore)
+  })
+})
+
+// ─── updateItem — renaming onto an existing product ──────────────────────────
+
+describe('updateItem — rename to a product that already has prices', () => {
+  const OLD = '2026-01-01T00:00:00.000Z'
+  const NEW = '2026-02-01T00:00:00.000Z'
+  let store: ReturnType<typeof resetAppStore>
+
+  function price(productName: string, storeId: string, cents: number, updatedAt: string) {
+    return {
+      productKey: productName.toLowerCase(),
+      productName,
+      storeId,
+      price: cents,
+      updatedAt,
+    }
+  }
+
+  /** Prices of "arroz" as [storeId, cents], sorted by store. */
+  function arrozPrices() {
+    return store
+      .getState()
+      .productPrices.filter((p) => p.productKey === 'arroz')
+      .map((p) => [p.storeId, p.price])
+      .sort()
+  }
+
+  beforeEach(() => {
+    store = resetAppStore()
+    addItem(store, { name: 'Arros', estimatedPrice: 10, storeId: 'store-x' })
+  })
+
+  it('keeps one entry per store, preferring the most recent updatedAt', () => {
+    store.setState({
+      productPrices: [
+        price('Arros', 'store-x', 1000, OLD),
+        price('Arros', 'store-y', 1100, NEW),
+        price('Arros', 'store-z', 1300, OLD),
+        price('Arroz', 'store-x', 2000, NEW),
+        price('Arroz', 'store-y', 2100, OLD),
+        price('Feijão', 'store-x', 500, OLD),
+      ],
+    })
+
+    store.getState().updateItem(firstItem(store).id, { name: 'Arroz' })
+
+    expect(arrozPrices()).toEqual([
+      ['store-x', 2000],
+      ['store-y', 1100],
+      ['store-z', 1300],
+    ])
+    expect(store.getState().productPrices).toHaveLength(4)
+    expect(store.getState().productPrices.every((p) => p.productName !== 'Arros')).toBe(true)
+  })
+
+  it('does not overwrite the newer price when the edit dialog resends unchanged prices', () => {
+    store.setState({
+      productPrices: [price('Arros', 'store-x', 1000, OLD), price('Arroz', 'store-x', 2000, NEW)],
+    })
+    const recordsBefore = store.getState().priceHistory.length
+
+    store.getState().updateItem(firstItem(store).id, {
+      name: 'Arroz',
+      estimatedPrice: 10,
+      actualPrice: undefined,
+      storeId: 'store-x',
+    })
+
+    expect(arrozPrices()).toEqual([['store-x', 2000]])
+    expect(store.getState().priceHistory).toHaveLength(recordsBefore)
+  })
+
+  it('records the price when it is changed together with the name', () => {
+    store.setState({
+      productPrices: [price('Arros', 'store-x', 1000, OLD), price('Arroz', 'store-x', 2000, NEW)],
+    })
+
+    store.getState().updateItem(firstItem(store).id, {
+      name: 'Arroz',
+      estimatedPrice: 15,
+      storeId: 'store-x',
+    })
+
+    expect(arrozPrices()).toEqual([['store-x', 1500]])
   })
 })

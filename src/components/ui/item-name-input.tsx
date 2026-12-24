@@ -1,5 +1,5 @@
 'use client'
-import { useRef, useState, useEffect } from 'react'
+import { useRef, useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { formatCurrency } from '@/lib/utils'
 import type { ItemSuggestion } from '@/hooks/use-item-suggestions'
@@ -36,10 +36,12 @@ export function ItemNameInput({
 
   const showDropdown = open && suggestions.length > 0
 
-  // Reset cursor on suggestion list change
-  useEffect(() => {
+  // Reset cursor on suggestion list change (during render, so a stale index is never shown)
+  const [prevSuggestions, setPrevSuggestions] = useState(suggestions)
+  if (suggestions !== prevSuggestions) {
+    setPrevSuggestions(suggestions)
     setActiveIdx(-1)
-  }, [suggestions])
+  }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (showDropdown) {

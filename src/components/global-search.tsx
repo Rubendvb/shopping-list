@@ -13,7 +13,7 @@ export function GlobalSearch() {
   const router = useRouter()
   const isOpen = useGlobalSearch((s) => s.isOpen)
   const open = useGlobalSearch((s) => s.open)
-  const close = useGlobalSearch((s) => s.close)
+  const closeSearch = useGlobalSearch((s) => s.close)
 
   const [query, setQuery] = useState('')
   const [includeCompleted, setIncludeCompleted] = useState(false)
@@ -36,13 +36,11 @@ export function GlobalSearch() {
     return () => document.removeEventListener('keydown', onKey)
   }, [open])
 
-  // Reset state on close
-  useEffect(() => {
-    if (!isOpen) {
-      setQuery('')
-      setIncludeCompleted(false)
-    }
-  }, [isOpen])
+  function close() {
+    closeSearch()
+    setQuery('')
+    setIncludeCompleted(false)
+  }
 
   const activeResults = useMemo(() => {
     const q = normalizeText(query.trim())
@@ -85,8 +83,9 @@ export function GlobalSearch() {
       .map((list) => ({ list, items: grouped.get(list.id)! }))
   }, [query, includeCompleted, completedLists, items])
 
-  const totalCount = activeResults.reduce((s, g) => s + g.items.length, 0)
-    + completedResults.reduce((s, g) => s + g.items.length, 0)
+  const totalCount =
+    activeResults.reduce((s, g) => s + g.items.length, 0) +
+    completedResults.reduce((s, g) => s + g.items.length, 0)
   const hasResults = activeResults.length > 0 || completedResults.length > 0
 
   function navigate(listId: string) {
@@ -117,12 +116,7 @@ export function GlobalSearch() {
           {item.isPurchased ? '✓' : '□'}
         </span>
         <div className="flex-1 min-w-0">
-          <span
-            className={cn(
-              'text-sm font-medium',
-              item.isPurchased && 'line-through'
-            )}
-          >
+          <span className={cn('text-sm font-medium', item.isPurchased && 'line-through')}>
             {item.name}
           </span>
           <span className="text-xs text-[var(--muted-foreground)] ml-1.5">
@@ -130,9 +124,7 @@ export function GlobalSearch() {
             {unit ? ` ${unitAbbr(unit)}` : 'x'}
           </span>
           {category && (
-            <span className="text-xs text-[var(--muted-foreground)] ml-1.5">
-              · {category.icon}
-            </span>
+            <span className="text-xs text-[var(--muted-foreground)] ml-1.5">· {category.icon}</span>
           )}
         </div>
         {item.estimatedPrice !== undefined && (
@@ -167,7 +159,10 @@ export function GlobalSearch() {
             />
             {query ? (
               <button
-                onClick={() => { setQuery(''); inputRef.current?.focus() }}
+                onClick={() => {
+                  setQuery('')
+                  inputRef.current?.focus()
+                }}
                 aria-label="Limpar busca"
                 className="text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
               >
@@ -209,7 +204,8 @@ export function GlobalSearch() {
                 <div className="flex items-center justify-between px-4 pb-2 gap-2">
                   <p className="text-xs text-[var(--muted-foreground)]">
                     {totalCount} ite{totalCount !== 1 ? 'ns' : 'm'} em{' '}
-                    {activeResults.length + completedResults.length} lista{activeResults.length + completedResults.length !== 1 ? 's' : ''}
+                    {activeResults.length + completedResults.length} lista
+                    {activeResults.length + completedResults.length !== 1 ? 's' : ''}
                   </p>
                   {completedLists.length > 0 && (
                     <button

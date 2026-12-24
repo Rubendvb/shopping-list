@@ -60,25 +60,26 @@ export function ListsClient() {
   const allTemplates = [...userTemplates, ...TEMPLATES]
   const selectedTemplate = allTemplates.find((t) => t.id === selectedTemplateId) ?? null
 
-  if (!mounted) return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <Skeleton className="h-8 w-36" />
-        <Skeleton className="h-9 w-28 rounded-md" />
+  if (!mounted)
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-8 w-36" />
+          <Skeleton className="h-9 w-28 rounded-md" />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Card key={i}>
+              <CardContent className="p-4 space-y-3">
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-2 w-full rounded-full" />
+                <Skeleton className="h-3 w-1/2" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Card key={i}>
-            <CardContent className="p-4 space-y-3">
-              <Skeleton className="h-4 w-3/4" />
-              <Skeleton className="h-2 w-full rounded-full" />
-              <Skeleton className="h-3 w-1/2" />
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    </div>
-  )
+    )
 
   function resetDialog() {
     setName('')
@@ -158,14 +159,25 @@ export function ListsClient() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Minhas Listas</h1>
-        <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetDialog() }}>
+        <Dialog
+          open={open}
+          onOpenChange={(v) => {
+            setOpen(v)
+            if (!v) resetDialog()
+          }}
+        >
           <DialogTrigger asChild>
             <Button>
               <Plus className="h-4 w-4" />
               Nova lista
             </Button>
           </DialogTrigger>
-          <DialogContent onOpenAutoFocus={(e) => { e.preventDefault(); nameInputRef.current?.focus() }}>
+          <DialogContent
+            onOpenAutoFocus={(e) => {
+              e.preventDefault()
+              nameInputRef.current?.focus()
+            }}
+          >
             <DialogHeader>
               <DialogTitle>Nova lista de compras</DialogTitle>
             </DialogHeader>
@@ -252,7 +264,9 @@ export function ListsClient() {
                 <CurrencyInput value={budget} onChange={setBudget} />
               </div>
               <Button className="w-full" onClick={createList} disabled={!name.trim()}>
-                {selectedTemplate ? `Criar lista com ${selectedTemplate.items.length} itens` : 'Criar lista'}
+                {selectedTemplate
+                  ? `Criar lista com ${selectedTemplate.items.length} itens`
+                  : 'Criar lista'}
               </Button>
             </div>
           </DialogContent>
@@ -369,7 +383,10 @@ export function ListsClient() {
       />
 
       {/* L2 — Duplicate list dialog with optional price clearing */}
-      <Dialog open={!!duplicateDialogId} onOpenChange={(open) => !open && setDuplicateDialogId(null)}>
+      <Dialog
+        open={!!duplicateDialogId}
+        onOpenChange={(open) => !open && setDuplicateDialogId(null)}
+      >
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>Duplicar lista</DialogTitle>
@@ -390,7 +407,11 @@ export function ListsClient() {
               </div>
             </label>
             <div className="flex gap-2">
-              <Button variant="outline" className="flex-1" onClick={() => setDuplicateDialogId(null)}>
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => setDuplicateDialogId(null)}
+              >
                 Cancelar
               </Button>
               <Button className="flex-1" onClick={confirmDuplicateList}>

@@ -14,13 +14,12 @@ export function useListActions({ listId, listItems }: UseListActionsParams) {
   const router = useRouter()
   const storeUpdateItem = useAppStore((s) => s.updateItem)
   const storeDeleteItem = useAppStore((s) => s.deleteItem)
-  const storeAddItem = useAppStore((s) => s.addItem)
+  const storeRestoreItem = useAppStore((s) => s.restoreItem)
   const storeCompleteList = useAppStore((s) => s.completeList)
   const storeDuplicateList = useAppStore((s) => s.duplicateList)
   const storeSaveListAsTemplate = useAppStore((s) => s.saveListAsTemplate)
 
   const savedScrollRef = useRef<number | null>(null)
-  const deletedItemRef = useRef<Item | null>(null)
   const [pendingPurchaseItem, setPendingPurchaseItem] = useState<Item | null>(null)
 
   // Restore scroll position before browser paint after any action that triggers a reorder
@@ -61,24 +60,12 @@ export function useListActions({ listId, listItems }: UseListActionsParams) {
     savedScrollRef.current = document.querySelector('main')?.scrollTop ?? null
     storeDeleteItem(itemId)
     if (item) {
-      deletedItemRef.current = item
       toast('Item removido', 'destructive', {
         label: 'Desfazer',
         onClick: () => {
-          const it = deletedItemRef.current
-          if (!it) return
-          storeAddItem({
-            listId: it.listId,
-            name: it.name,
-            quantity: it.quantity,
-            unit: it.unit,
-            estimatedPrice: it.estimatedPrice !== undefined ? it.estimatedPrice / 100 : undefined,
-            categoryId: it.categoryId,
-            storeId: it.storeId,
-            priority: it.priority,
-            notes: it.notes,
-          })
-          deletedItemRef.current = null
+          if (!storeRestoreItem(item)) {
+            toast('Não foi possível restaurar o item', 'destructive')
+          }
         },
       })
     }

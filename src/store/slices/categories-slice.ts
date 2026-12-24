@@ -22,9 +22,7 @@ export const createCategoriesSlice: StateCreator<AppStore, [], [], CategoriesSli
   deleteCategory: (id) => {
     set((s) => ({
       categories: s.categories.filter((c) => c.id !== id || c.isDefault),
-      items: s.items.map((i) =>
-        i.categoryId === id ? { ...i, categoryId: undefined } : i
-      ),
+      items: s.items.map((i) => (i.categoryId === id ? { ...i, categoryId: undefined } : i)),
     }))
   },
 })

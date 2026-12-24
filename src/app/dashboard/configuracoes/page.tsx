@@ -4,12 +4,7 @@ import { Download, Upload, AlertTriangle, HardDrive, History, Trash2 } from 'luc
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import {
   Select,
   SelectContent,
@@ -20,32 +15,12 @@ import {
 import { Label } from '@/components/ui/label'
 import { useAppStore, STORE_VERSION } from '@/store/use-app-store'
 import { MAX_PRICE_HISTORY } from '@/store/helpers'
+import { buildBackup, InvalidBackupError, parseBackup } from '@/store/backup'
+import type { ImportDataInput } from '@/store/store-types'
 import { useMounted } from '@/hooks/use-mounted'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/hooks/use-toast'
-import { cn } from '@/lib/utils'
-
-interface BackupFile {
-  lists: unknown[]
-  items: unknown[]
-  categories: unknown[]
-  history: unknown[]
-  stores?: unknown[]
-  priceHistory?: unknown[]
-  productPrices?: unknown[]
-  schemaVersion?: number
-}
-
-function isValidBackup(data: unknown): data is BackupFile {
-  if (!data || typeof data !== 'object') return false
-  const d = data as Record<string, unknown>
-  return (
-    Array.isArray(d.lists) &&
-    Array.isArray(d.items) &&
-    Array.isArray(d.categories) &&
-    Array.isArray(d.history)
-  )
-}
+import { cn, toLocalDateKey } from '@/lib/utils'
 
 const CLEAN_DAY_OPTIONS = [
   { value: 30, label: '30 dias' },
@@ -67,7 +42,7 @@ export default function ConfiguracoesPage() {
   const cleanPriceHistory = useAppStore((s) => s.cleanPriceHistory)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const [pendingImport, setPendingImport] = useState<BackupFile | null>(null)
+  const [pendingImport, setPendingImport] = useState<ImportDataInput | null>(null)
   const [confirmImportOpen, setConfirmImportOpen] = useState(false)
 
   const [cleanHistoryOpen, setCleanHistoryOpen] = useState(false)
@@ -80,42 +55,32 @@ export default function ConfiguracoesPage() {
     return priceHistory.filter((r) => r.recordedAt < cutoffISO).length
   }, [priceHistory, cleanDays])
 
-  if (!mounted) return (
-    <div className="space-y-6">
-      <Skeleton className="h-8 w-36" />
-      <div className="grid gap-6 md:grid-cols-2">
-        {Array.from({ length: 2 }).map((_, i) => (
-          <Card key={i}>
-            <CardContent className="p-6 space-y-4">
-              <Skeleton className="h-5 w-28" />
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-4 w-4/5" />
-              <Skeleton className="h-9 w-36 rounded-md" />
-            </CardContent>
-          </Card>
-        ))}
+  if (!mounted)
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-8 w-36" />
+        <div className="grid gap-6 md:grid-cols-2">
+          {Array.from({ length: 2 }).map((_, i) => (
+            <Card key={i}>
+              <CardContent className="p-6 space-y-4">
+                <Skeleton className="h-5 w-28" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-4/5" />
+                <Skeleton className="h-9 w-36 rounded-md" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       </div>
-    </div>
-  )
+    )
 
   function handleExport() {
-    const data = {
-      version: 2,
-      schemaVersion: STORE_VERSION,
-      exportedAt: new Date().toISOString(),
-      lists,
-      items,
-      categories,
-      history,
-      stores,
-      priceHistory,
-      productPrices,
-    }
+    const data = buildBackup(useAppStore.getState())
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `listafacil-backup-${new Date().toISOString().slice(0, 10)}.json`
+    a.download = `listafacil-backup-${toLocalDateKey(new Date())}.json`
     a.click()
     URL.revokeObjectURL(url)
     toast('Backup exportado com sucesso', 'success')
@@ -129,21 +94,22 @@ export default function ConfiguracoesPage() {
     reader.onload = (ev) => {
       if (fileInputRef.current) fileInputRef.current.value = ''
       try {
-        const parsed: unknown = JSON.parse(ev.target?.result as string)
-        if (!isValidBackup(parsed)) {
-          toast('Arquivo inválido: estrutura não reconhecida', 'destructive')
-          return
-        }
-        if (parsed.schemaVersion && parsed.schemaVersion > STORE_VERSION) {
+        const { data, schemaVersion } = parseBackup(JSON.parse(ev.target?.result as string))
+        if (schemaVersion > STORE_VERSION) {
           toast(
-            `Backup criado com uma versão mais nova (schema v${parsed.schemaVersion}). Alguns dados podem não ser importados corretamente.`,
+            `Backup criado com uma versão mais nova (schema v${schemaVersion}). Alguns dados podem não ser importados corretamente.`,
             'destructive'
           )
         }
-        setPendingImport(parsed)
+        setPendingImport(data)
         setConfirmImportOpen(true)
-      } catch {
-        toast('Erro ao ler o arquivo — verifique se é um JSON válido', 'destructive')
+      } catch (e) {
+        toast(
+          e instanceof InvalidBackupError
+            ? `Arquivo inválido: dados não reconhecidos em "${e.path}"`
+            : 'Erro ao ler o arquivo — verifique se é um JSON válido',
+          'destructive'
+        )
       }
     }
     reader.readAsText(file)
@@ -151,15 +117,7 @@ export default function ConfiguracoesPage() {
 
   function executeImport() {
     if (!pendingImport) return
-    importData({
-      lists: pendingImport.lists as never,
-      items: pendingImport.items as never,
-      categories: pendingImport.categories as never,
-      history: pendingImport.history as never,
-      stores: pendingImport.stores as never,
-      priceHistory: pendingImport.priceHistory as never,
-      productPrices: pendingImport.productPrices as never,
-    })
+    importData(pendingImport)
     setPendingImport(null)
     toast('Dados importados com sucesso', 'success')
   }
@@ -180,9 +138,10 @@ export default function ConfiguracoesPage() {
   const storageRaw = localStorage.getItem('listafacil-storage') ?? ''
   const storageSizeBytes = new Blob([storageRaw]).size
   const storageSizeKB = storageSizeBytes / 1024
-  const storageDisplay = storageSizeKB >= 1024
-    ? `${(storageSizeKB / 1024).toFixed(1)} MB`
-    : `${Math.round(storageSizeKB)} KB`
+  const storageDisplay =
+    storageSizeKB >= 1024
+      ? `${(storageSizeKB / 1024).toFixed(1)} MB`
+      : `${Math.round(storageSizeKB)} KB`
   const storageHighAlert = storageSizeBytes > 4 * 1024 * 1024
   const storageWarning = storageSizeBytes > 2 * 1024 * 1024
 
@@ -227,10 +186,12 @@ export default function ConfiguracoesPage() {
                 <HardDrive className="h-4 w-4 text-[var(--muted-foreground)]" />
                 <span className="text-sm font-medium">Armazenamento usado</span>
               </div>
-              <span className={cn(
-                'text-sm font-semibold',
-                storageHighAlert ? 'text-red-500' : storageWarning ? 'text-orange-500' : ''
-              )}>
+              <span
+                className={cn(
+                  'text-sm font-semibold',
+                  storageHighAlert ? 'text-red-500' : storageWarning ? 'text-orange-500' : ''
+                )}
+              >
                 {storageDisplay}
               </span>
             </div>
@@ -238,7 +199,11 @@ export default function ConfiguracoesPage() {
               <div
                 className={cn(
                   'h-2 rounded-full transition-all',
-                  storageHighAlert ? 'bg-red-500' : storageWarning ? 'bg-orange-400' : 'bg-[var(--primary)]'
+                  storageHighAlert
+                    ? 'bg-red-500'
+                    : storageWarning
+                      ? 'bg-orange-400'
+                      : 'bg-[var(--primary)]'
                 )}
                 style={{ width: `${Math.min((storageSizeBytes / (5 * 1024 * 1024)) * 100, 100)}%` }}
               />
@@ -246,7 +211,9 @@ export default function ConfiguracoesPage() {
             {storageHighAlert && (
               <div className="flex items-start gap-2 text-xs text-red-600 dark:text-red-400">
                 <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                <p>Armazenamento alto. Exporte um backup e limpe o histórico para liberar espaço.</p>
+                <p>
+                  Armazenamento alto. Exporte um backup e limpe o histórico para liberar espaço.
+                </p>
               </div>
             )}
           </div>
@@ -313,17 +280,21 @@ export default function ConfiguracoesPage() {
             <div className="flex items-center gap-2 text-[var(--muted-foreground)]">
               <History className="h-4 w-4" />
               <span>
-                {priceHistory.length} {priceHistory.length === 1 ? 'registro' : 'registros'}
-                {' '}(cap: {MAX_PRICE_HISTORY})
+                {priceHistory.length} {priceHistory.length === 1 ? 'registro' : 'registros'} (cap:{' '}
+                {MAX_PRICE_HISTORY})
               </span>
             </div>
             <div className="w-32 bg-[var(--secondary)] rounded-full h-1.5 overflow-hidden">
               <div
                 className={cn(
                   'h-1.5 rounded-full transition-all',
-                  priceHistory.length / MAX_PRICE_HISTORY > 0.8 ? 'bg-orange-400' : 'bg-[var(--primary)]'
+                  priceHistory.length / MAX_PRICE_HISTORY > 0.8
+                    ? 'bg-orange-400'
+                    : 'bg-[var(--primary)]'
                 )}
-                style={{ width: `${Math.min((priceHistory.length / MAX_PRICE_HISTORY) * 100, 100)}%` }}
+                style={{
+                  width: `${Math.min((priceHistory.length / MAX_PRICE_HISTORY) * 100, 100)}%`,
+                }}
               />
             </div>
           </div>
@@ -333,8 +304,8 @@ export default function ConfiguracoesPage() {
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium">Limpar histórico antigo</p>
               <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
-                Remove registros antigos mantendo apenas os mais recentes.
-                Os preços atuais no Comparador não são afetados.
+                Remove registros antigos mantendo apenas os mais recentes. Os preços atuais no
+                Comparador não são afetados.
               </p>
             </div>
             <Button
@@ -374,10 +345,7 @@ export default function ConfiguracoesPage() {
           <div className="space-y-5 mt-2">
             <div className="space-y-1.5">
               <Label>Manter registros dos últimos</Label>
-              <Select
-                value={String(cleanDays)}
-                onValueChange={(v) => setCleanDays(Number(v))}
-              >
+              <Select value={String(cleanDays)} onValueChange={(v) => setCleanDays(Number(v))}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -391,12 +359,14 @@ export default function ConfiguracoesPage() {
               </Select>
             </div>
 
-            <div className={cn(
-              'rounded-lg p-3 text-sm text-center',
-              toRemoveCount > 0
-                ? 'bg-orange-50 dark:bg-orange-950 text-orange-700 dark:text-orange-300'
-                : 'bg-[var(--secondary)] text-[var(--muted-foreground)]'
-            )}>
+            <div
+              className={cn(
+                'rounded-lg p-3 text-sm text-center',
+                toRemoveCount > 0
+                  ? 'bg-orange-50 dark:bg-orange-950 text-orange-700 dark:text-orange-300'
+                  : 'bg-[var(--secondary)] text-[var(--muted-foreground)]'
+              )}
+            >
               {toRemoveCount > 0
                 ? `${toRemoveCount} ${toRemoveCount === 1 ? 'registro será removido' : 'registros serão removidos'}`
                 : 'Nenhum registro antigo para remover'}
