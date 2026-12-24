@@ -209,7 +209,12 @@ export const SortableItemCard = React.memo(function SortableItemCard({
             <button
               onClick={() => onToggle(item.id, !item.isPurchased)}
               aria-label={item.isPurchased ? 'Desmarcar item' : 'Marcar como comprado'}
-              className="shrink-0 cursor-pointer disabled:cursor-default"
+              // Margem negativa: área de toque de 40px no mobile sem tirar espaço do nome
+              className={cn(
+                'shrink-0 flex items-center justify-center h-10 w-10 md:h-auto md:w-auto md:m-0 cursor-pointer disabled:cursor-default',
+                shoppingMode ? '-m-1' : '-m-2.5'
+              )}
+              style={{ touchAction: 'manipulation' }}
               disabled={isCompleted}
             >
               {item.isPurchased ? (
