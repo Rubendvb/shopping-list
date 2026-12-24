@@ -13,7 +13,7 @@ export function GlobalSearch() {
   const router = useRouter()
   const isOpen = useGlobalSearch((s) => s.isOpen)
   const open = useGlobalSearch((s) => s.open)
-  const close = useGlobalSearch((s) => s.close)
+  const closeSearch = useGlobalSearch((s) => s.close)
 
   const [query, setQuery] = useState('')
   const [includeCompleted, setIncludeCompleted] = useState(false)
@@ -36,13 +36,11 @@ export function GlobalSearch() {
     return () => document.removeEventListener('keydown', onKey)
   }, [open])
 
-  // Reset state on close
-  useEffect(() => {
-    if (!isOpen) {
-      setQuery('')
-      setIncludeCompleted(false)
-    }
-  }, [isOpen])
+  function close() {
+    closeSearch()
+    setQuery('')
+    setIncludeCompleted(false)
+  }
 
   const activeResults = useMemo(() => {
     const q = normalizeText(query.trim())

@@ -20,32 +20,12 @@ import {
 import { Label } from '@/components/ui/label'
 import { useAppStore, STORE_VERSION } from '@/store/use-app-store'
 import { MAX_PRICE_HISTORY } from '@/store/helpers'
+import { buildBackup, InvalidBackupError, parseBackup } from '@/store/backup'
+import type { ImportDataInput } from '@/store/store-types'
 import { useMounted } from '@/hooks/use-mounted'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
-
-interface BackupFile {
-  lists: unknown[]
-  items: unknown[]
-  categories: unknown[]
-  history: unknown[]
-  stores?: unknown[]
-  priceHistory?: unknown[]
-  productPrices?: unknown[]
-  schemaVersion?: number
-}
-
-function isValidBackup(data: unknown): data is BackupFile {
-  if (!data || typeof data !== 'object') return false
-  const d = data as Record<string, unknown>
-  return (
-    Array.isArray(d.lists) &&
-    Array.isArray(d.items) &&
-    Array.isArray(d.categories) &&
-    Array.isArray(d.history)
-  )
-}
 
 const CLEAN_DAY_OPTIONS = [
   { value: 30, label: '30 dias' },
@@ -67,7 +47,7 @@ export default function ConfiguracoesPage() {
   const cleanPriceHistory = useAppStore((s) => s.cleanPriceHistory)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const [pendingImport, setPendingImport] = useState<BackupFile | null>(null)
+  const [pendingImport, setPendingImport] = useState<ImportDataInput | null>(null)
   const [confirmImportOpen, setConfirmImportOpen] = useState(false)
 
   const [cleanHistoryOpen, setCleanHistoryOpen] = useState(false)
@@ -99,18 +79,7 @@ export default function ConfiguracoesPage() {
   )
 
   function handleExport() {
-    const data = {
-      version: 2,
-      schemaVersion: STORE_VERSION,
-      exportedAt: new Date().toISOString(),
-      lists,
-      items,
-      categories,
-      history,
-      stores,
-      priceHistory,
-      productPrices,
-    }
+    const data = buildBackup(useAppStore.getState())
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -129,21 +98,22 @@ export default function ConfiguracoesPage() {
     reader.onload = (ev) => {
       if (fileInputRef.current) fileInputRef.current.value = ''
       try {
-        const parsed: unknown = JSON.parse(ev.target?.result as string)
-        if (!isValidBackup(parsed)) {
-          toast('Arquivo inválido: estrutura não reconhecida', 'destructive')
-          return
-        }
-        if (parsed.schemaVersion && parsed.schemaVersion > STORE_VERSION) {
+        const { data, schemaVersion } = parseBackup(JSON.parse(ev.target?.result as string))
+        if (schemaVersion > STORE_VERSION) {
           toast(
-            `Backup criado com uma versão mais nova (schema v${parsed.schemaVersion}). Alguns dados podem não ser importados corretamente.`,
+            `Backup criado com uma versão mais nova (schema v${schemaVersion}). Alguns dados podem não ser importados corretamente.`,
             'destructive'
           )
         }
-        setPendingImport(parsed)
+        setPendingImport(data)
         setConfirmImportOpen(true)
-      } catch {
-        toast('Erro ao ler o arquivo — verifique se é um JSON válido', 'destructive')
+      } catch (e) {
+        toast(
+          e instanceof InvalidBackupError
+            ? `Arquivo inválido: dados não reconhecidos em "${e.path}"`
+            : 'Erro ao ler o arquivo — verifique se é um JSON válido',
+          'destructive'
+        )
       }
     }
     reader.readAsText(file)
@@ -151,15 +121,7 @@ export default function ConfiguracoesPage() {
 
   function executeImport() {
     if (!pendingImport) return
-    importData({
-      lists: pendingImport.lists as never,
-      items: pendingImport.items as never,
-      categories: pendingImport.categories as never,
-      history: pendingImport.history as never,
-      stores: pendingImport.stores as never,
-      priceHistory: pendingImport.priceHistory as never,
-      productPrices: pendingImport.productPrices as never,
-    })
+    importData(pendingImport)
     setPendingImport(null)
     toast('Dados importados com sucesso', 'success')
   }

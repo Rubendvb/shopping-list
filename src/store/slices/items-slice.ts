@@ -1,6 +1,12 @@
 import type { StateCreator } from 'zustand'
 import type { Item, PriceRecord, Priority, Unit } from '@/types'
-import { genId, now, upsertProductPrice, MAX_PRICE_HISTORY } from '../helpers'
+import {
+  genId,
+  now,
+  renameProductPrices,
+  upsertProductPrice,
+  MAX_PRICE_HISTORY,
+} from '../helpers'
 import type { AppStore } from '../store-types'
 
 interface AddItemInput {
@@ -23,6 +29,11 @@ export interface ItemsSlice {
   /** Returns false when the new name duplicates an existing item in the list */
   updateItem: (id: string, data: Partial<Omit<Item, 'id' | 'listId' | 'createdAt'>>) => boolean
   deleteItem: (id: string) => void
+  /**
+   * Puts a deleted item back exactly as it was, without touching the price tables.
+   * Returns false when its list is gone or the item (same id or name) is already there.
+   */
+  restoreItem: (item: Item) => boolean
   reorderItems: (listId: string, orderedIds: string[]) => void
 }
 
@@ -132,8 +143,18 @@ export const createItemsSlice: StateCreator<AppStore, [], [], ItemsSlice> = (set
     const shouldSyncActual =
       newStoreId != null && newActualPrice !== undefined && newActualPrice !== current.actualPrice
 
+    // The edit dialog always resends the current price. When an item is only renamed to a
+    // product that already has a price at this store, that is not a new price: recording it
+    // would overwrite a possibly more recent one.
+    const isRenameOntoKnownPrice =
+      nameChanged &&
+      newEstimatedPrice === current.estimatedPrice &&
+      newStoreId === current.storeId &&
+      get().productPrices.some((p) => p.productKey === newProductKey && p.storeId === newStoreId)
+
     const shouldSyncEstimated =
       !shouldSyncActual &&
+      !isRenameOntoKnownPrice &&
       newStoreId != null &&
       newEstimatedPrice !== undefined &&
       (data.estimatedPrice !== undefined || 'storeId' in data)
@@ -165,11 +186,7 @@ export const createItemsSlice: StateCreator<AppStore, [], [], ItemsSlice> = (set
       if (priceRecord) newPriceHistory = [priceRecord, ...newPriceHistory].slice(0, MAX_PRICE_HISTORY)
 
       let newProductPrices = nameChanged
-        ? s.productPrices.map((p) =>
-            p.productKey === oldProductKey
-              ? { ...p, productName: newName, productKey: newProductKey }
-              : p
-          )
+        ? renameProductPrices(s.productPrices, oldProductKey, newName)
         : s.productPrices
 
       if (shouldRecord) {
@@ -205,6 +222,20 @@ export const createItemsSlice: StateCreator<AppStore, [], [], ItemsSlice> = (set
     // priceHistory and productPrices are intentionally preserved — they are a global
     // price repository decoupled from individual list items (used by the Price Comparator).
     set((s) => ({ items: s.items.filter((i) => i.id !== id) }))
+  },
+
+  restoreItem: (item) => {
+    const { lists, items } = get()
+    const nameKey = item.name.toLowerCase().trim()
+    const alreadyThere = items.some(
+      (i) =>
+        i.id === item.id ||
+        (i.listId === item.listId && i.name.toLowerCase().trim() === nameKey)
+    )
+    if (alreadyThere || !lists.some((l) => l.id === item.listId)) return false
+
+    set((s) => ({ items: [...s.items, item] }))
+    return true
   },
 
   reorderItems: (listId, orderedIds) => {
