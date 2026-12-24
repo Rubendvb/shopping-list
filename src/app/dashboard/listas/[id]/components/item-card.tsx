@@ -92,33 +92,34 @@ export const SortableItemCard = React.memo(function SortableItemCard({
             </button>
           )}
 
-          {selectionMode ? (
+          {selectionMode && (
             <Checkbox
               checked={!!isSelected}
               onCheckedChange={() => onSelect?.(item.id)}
               aria-label={isSelected ? 'Desselecionar item' : 'Selecionar item'}
               className="shrink-0 h-5 w-5"
             />
-          ) : (
-            <button
-              onClick={() => onToggle(item.id, !item.isPurchased)}
-              aria-label={item.isPurchased ? 'Desmarcar item' : 'Marcar como comprado'}
-              className="shrink-0 cursor-pointer disabled:cursor-default"
-              disabled={isCompleted}
-            >
-              {item.isPurchased ? (
-                <CheckCircle2
-                  className={cn(shoppingMode ? 'h-8 w-8' : 'h-5 w-5', 'text-green-500')}
-                />
-              ) : (
-                <Circle
-                  className={cn(
-                    shoppingMode ? 'h-8 w-8' : 'h-5 w-5',
-                    'text-[var(--muted-foreground)]'
-                  )}
-                />
-              )}
-            </button>
+          )}
+
+          {!isCompleted && !shoppingMode && !selectionMode && (
+            <div className="flex items-center opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-150">
+              <button
+                onClick={() => onEdit(item)}
+                aria-label="Editar item"
+                className="flex items-center justify-center h-10 w-10 md:h-auto md:w-auto md:p-1 rounded hover:bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
+                style={{ touchAction: 'manipulation' }}
+              >
+                <Pencil className="h-4 w-4" />
+              </button>
+              <button
+                onClick={() => onDelete(item.id)}
+                aria-label="Excluir item"
+                className="flex items-center justify-center h-10 w-10 md:h-auto md:w-auto md:p-1 rounded hover:bg-red-100 dark:hover:bg-red-950 text-red-400 hover:text-red-600 transition-colors cursor-pointer"
+                style={{ touchAction: 'manipulation' }}
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
           )}
 
           <div className="flex-1 min-w-0">
@@ -204,25 +205,26 @@ export const SortableItemCard = React.memo(function SortableItemCard({
             </div>
           )}
 
-          {!isCompleted && !shoppingMode && !selectionMode && (
-            <div className="flex items-center opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-150">
-              <button
-                onClick={() => onEdit(item)}
-                aria-label="Editar item"
-                className="flex items-center justify-center h-10 w-10 md:h-auto md:w-auto md:p-1 rounded hover:bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
-                style={{ touchAction: 'manipulation' }}
-              >
-                <Pencil className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => onDelete(item.id)}
-                aria-label="Excluir item"
-                className="flex items-center justify-center h-10 w-10 md:h-auto md:w-auto md:p-1 rounded hover:bg-red-100 dark:hover:bg-red-950 text-red-400 hover:text-red-600 transition-colors cursor-pointer"
-                style={{ touchAction: 'manipulation' }}
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
+          {!selectionMode && (
+            <button
+              onClick={() => onToggle(item.id, !item.isPurchased)}
+              aria-label={item.isPurchased ? 'Desmarcar item' : 'Marcar como comprado'}
+              className="shrink-0 cursor-pointer disabled:cursor-default"
+              disabled={isCompleted}
+            >
+              {item.isPurchased ? (
+                <CheckCircle2
+                  className={cn(shoppingMode ? 'h-8 w-8' : 'h-5 w-5', 'text-green-500')}
+                />
+              ) : (
+                <Circle
+                  className={cn(
+                    shoppingMode ? 'h-8 w-8' : 'h-5 w-5',
+                    'text-[var(--muted-foreground)]'
+                  )}
+                />
+              )}
+            </button>
           )}
         </CardContent>
       </Card>
