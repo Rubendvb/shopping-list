@@ -54,6 +54,11 @@ export function getPeriodCutoff(period: Period): Date | null {
   return new Date(now.getFullYear(), 0, 1) // this-year
 }
 
+/** `YYYY-MM` in the user's time zone. Stored dates are UTC, so slicing them gives the UTC month. */
+function monthKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+}
+
 function getMonthsInPeriod(period: Period): string[] | null {
   if (period === 'all') return null
   const cutoff = getPeriodCutoff(period)!
@@ -62,7 +67,7 @@ function getMonthsInPeriod(period: Period): string[] | null {
   let cur = new Date(cutoff.getFullYear(), cutoff.getMonth(), 1)
   const end = new Date(now.getFullYear(), now.getMonth(), 1)
   while (cur <= end) {
-    months.push(cur.toISOString().slice(0, 7))
+    months.push(monthKey(cur))
     cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1)
   }
   return months
@@ -121,7 +126,7 @@ export function useStatistics(period: Period): StatisticsResult {
 
     const monthlyMap: Record<string, number> = {}
     for (const h of filteredHistory) {
-      const key = h.completedAt.slice(0, 7)
+      const key = monthKey(new Date(h.completedAt))
       if (!monthlyMap[key]) monthlyMap[key] = 0
       monthlyMap[key] += h.totalActual
     }

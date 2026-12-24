@@ -4,8 +4,6 @@ import { getPeriodCutoff, useStatistics, type Period } from './use-statistics'
 import { resetAppStore } from '@/test/reset-app-store'
 import type { ItemSummary, PriceRecord, PurchaseHistory } from '@/types'
 
-// Mid-month dates at noon, so the results are the same in UTC and in Brazil. East of UTC the
-// monthly test fails: getMonthsInPeriod() converts local midnight to UTC and gets the month before.
 const NOW = '2026-06-15T12:00:00.000Z'
 
 function entry(completedAt: string, totalActual: number, items: ItemSummary[] = []) {
@@ -42,7 +40,10 @@ beforeEach(() => {
   vi.useFakeTimers({ now: new Date(NOW), toFake: ['Date'] })
   resetAppStore()
 })
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+})
 
 describe('useStatistics', () => {
   it('returns zeros without history', () => {
@@ -125,6 +126,26 @@ describe('useStatistics', () => {
     expect(stats.monthlyData.map((m) => m.total)).toEqual([0, 700, 0, 300])
     expect(stats.maxMonthly).toBe(700)
   })
+
+  // completedAt is stored in UTC: at 23:30 in Brazil it already carries the next day's date
+  it.each(['America/Sao_Paulo', 'UTC', 'Asia/Tokyo'])(
+    'counts a purchase in the month of the local date (%s)',
+    (timeZone) => {
+      vi.stubEnv('TZ', timeZone)
+      resetAppStore({
+        history: [
+          entry(new Date(2026, 4, 31, 23, 30).toISOString(), 300),
+          entry(new Date(2026, 5, 1, 0, 30).toISOString(), 700),
+        ],
+      })
+      const expected = [
+        { month: '2026-05', total: 300 },
+        { month: '2026-06', total: 700 },
+      ]
+      expect(statistics('all').monthlyData).toEqual(expected)
+      expect(statistics('last-month').monthlyData).toEqual(expected)
+    }
+  )
 
   it('measures what was paid above the cheapest price known at purchase time', () => {
     resetAppStore({

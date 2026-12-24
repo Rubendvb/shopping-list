@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A frontend-only shopping list / purchase manager app. Single-user, no authentication, no backend. All data persists in localStorage via Zustand.
 
-See `prompt.md` for the full feature spec (in Portuguese).
+See `CONTEXT.md` for a detailed description of the features (in Portuguese).
 
 ## Stack
 
@@ -28,6 +28,8 @@ npm run lint          # ESLint
 npm run lint:fix      # ESLint + auto-fix
 npm run format        # Prettier write
 npm run format:check  # Prettier check (CI)
+npm run test:run      # Vitest, single run (npm run test = watch mode)
+npx tsc --noEmit      # Type check, tests included
 ```
 
 ## Architecture
@@ -68,10 +70,13 @@ src/
     theme-toggle.tsx  # Dark/light mode toggle
   store/
     use-app-store.ts  # Zustand store — assembles all slices + importData
+    migrations.ts     # STORE_VERSION, migrateState() — pure, used on load and on backup import
+    backup.ts         # buildBackup(), parseBackup() — export, validation and migration of backups
     store-types.ts    # AppStore, DataSlice, ImportDataInput types
-    helpers.ts        # genId(), now(), upsertProductPrice(), MAX_PRICE_HISTORY
+    helpers.ts        # genId(), now(), upsertProductPrice(), dedupeProductPrices(),
+                      # renameProductPrices(), MAX_PRICE_HISTORY
     slices/
-      lists-slice.ts      # lists, history state + list actions
+      lists-slice.ts      # lists, history, userTemplates state + list actions
       items-slice.ts      # items state + item actions
       prices-slice.ts     # priceHistory, productPrices state + price actions
       categories-slice.ts # categories state + category actions
@@ -92,6 +97,10 @@ src/
     use-item-suggestions.ts# Autocomplete suggestions from productPrices + items history
     use-list-filters.ts    # Filtering + sorting logic for the list detail page
     use-statistics.ts      # Statistics calculations with period filtering
+  test/
+    setup.ts                # Vitest setup (jest-dom matchers)
+    reset-app-store.ts      # resetAppStore(state?) — real store in its initial state, for tests
+    service-worker.test.ts  # Tests for public/sw.js
   types/
     index.ts          # Shared TypeScript types
 ```
@@ -110,13 +119,13 @@ All pages call `useMounted()` and return `null` before mount. This prevents loca
 
 The store is split into slices assembled in `use-app-store.ts`. Each slice file exports a `create*Slice` factory and its slice interface type. The combined type is `AppStore` from `store/store-types.ts`.
 
-State: `lists`, `items`, `categories`, `history`, `stores`, `priceHistory`, `productPrices`
+State: `lists`, `items`, `categories`, `history`, `stores`, `priceHistory`, `productPrices`, `userTemplates`
 
 Actions:
 
-- **Lists**: `addList`, `updateList`, `deleteList`, `completeList`, `duplicateList`
-- **Items**: `addItem`, `updateItem`, `deleteItem`, `reorderItems`
-- **Prices**: `updateProductPrice`, `addProductPrice`, `removeProductPrice`
+- **Lists**: `addList`, `updateList`, `deleteList`, `completeList`, `duplicateList`, `deleteHistory`, `saveListAsTemplate`, `deleteUserTemplate`
+- **Items**: `addItem`, `updateItem`, `deleteItem`, `restoreItem`, `reorderItems`
+- **Prices**: `getProductBestPrice`, `updateProductPrice`, `addProductPrice`, `removeProductPrice`, `cleanPriceHistory`, `mergeProducts`
 - **Categories**: `addCategory`, `deleteCategory`
 - **Stores**: `addStore`, `deleteStore`
 - **Data**: `importData`
@@ -124,26 +133,34 @@ Actions:
 Key action semantics:
 
 - `completeList(id)` builds a `PurchaseHistory` snapshot from current items and marks the list as completed.
-- `duplicateList(id)` copies the list and all its items (with `isPurchased: false`), returns the new list ID.
+- `duplicateList(id, clearPrices?)` copies the list and all its items (with `isPurchased: false` and no `actualPrice`; `clearPrices` also drops `estimatedPrice`), returns the new list ID.
+- `deleteHistory(id)` removes one `PurchaseHistory` entry.
+- `saveListAsTemplate(listId, name)` saves the items of a list (name, quantity, unit, category, priority — no prices) as a `UserTemplate`; `deleteUserTemplate(id)` removes it.
+- `restoreItem(item)` undoes a deletion: puts the item back exactly as it was, without writing to the price tables. Returns `false` when the list is gone or the item (same id or name) is already there. Use it instead of `addItem` for undo.
+- `getProductBestPrice(productKey)` returns the cheapest `ProductPrice` or `null`.
+- `cleanPriceHistory(days)` removes `priceHistory` records older than `days` and returns how many were removed.
+- `mergeProducts(sourceKey, targetKey)` moves the prices of one product to another, keeping the most recent one per store. `priceHistory` is left as is.
 - `deleteCategory(id)` also clears `categoryId` on all items that referenced the deleted category.
 - `deleteStore(id)` also clears `storeId` on all items that referenced the deleted store and removes its entries from `productPrices`.
 - `reorderItems(listId, orderedIds)` updates the `order` field of all items in the list according to the new ID array.
-- `updateProductPrice(productKey, storeId, price)` does a global price update in `productPrices` without mutating items directly.
-- `addProductPrice`, `removeProductPrice` manage manual additions/removals of store price entries for a product.
-- `importData(data)` replaces the entire store state (used by the backup restore flow).
+- `updateProductPrice(productKey, storeId, priceCents)` updates an existing entry of `productPrices` without mutating items or `priceHistory`; no-op if the entry doesn't exist.
+- `addProductPrice(productName, storeId, priceCents)` adds a store price and records it in `priceHistory`; returns `false` if the product already has a price at that store. `removeProductPrice(productKey, storeId)` removes it.
+- `importData(data)` replaces the entire store state (used by the backup restore flow), except `userTemplates` when the backup doesn't have that field: the current templates are kept. Always pass data that went through `parseBackup()`.
 - `addItem` auto-assigns `order = max(existing orders) + 1` so new items always land at the bottom in manual sort. Returns `false` if an item with the exact same name already exists in the list. It also upserts the price into `productPrices`.
-- `updateItem` returns `false` if the new name duplicates an existing item. It automatically syncs the product name in `priceHistory` and `productPrices` for global name corrections, and upserts the new price. **Price field semantics**: a key absent from `data` preserves the current value; a key present with `undefined` clears the field (e.g., `{ estimatedPrice: undefined }` zeroes the price). **Sync priority**: `actualPrice` is synced to `productPrices` only when it actually changed (`newActualPrice !== current.actualPrice`); otherwise `estimatedPrice` is synced if it was part of the update. This prevents the edit dialog (which always re-sends the current `actualPrice`) from blocking `estimatedPrice` updates to the comparator.
+- `updateItem` returns `false` if the new name duplicates an existing item. It automatically syncs the product name in `priceHistory` and `productPrices` for global name corrections, and upserts the new price. **Price field semantics**: a key absent from `data` preserves the current value; a key present with `undefined` clears the field (e.g., `{ estimatedPrice: undefined }` zeroes the price). **Sync priority**: `actualPrice` is synced to `productPrices` only when it actually changed (`newActualPrice !== current.actualPrice`); otherwise `estimatedPrice` is synced if it was part of the update. This prevents the edit dialog (which always re-sends the current `actualPrice`) from blocking `estimatedPrice` updates to the comparator. **Renaming onto an existing product** merges the prices of both, keeping the most recent one per store (`renameProductPrices`); if only the name changed and the target already has a price at that store, no new price is recorded.
 
 ### Store helpers (`store/helpers.ts`)
 
 - `genId()` — crypto.randomUUID() with Math.random fallback
 - `now()` — ISO timestamp string
 - `upsertProductPrice(current, name, storeId, price, t)` — upserts a `ProductPrice` entry by `productKey + storeId`
-- `MAX_PRICE_HISTORY = 500` — cap for `priceHistory` array
+- `dedupeProductPrices(prices)` — keeps the most recent entry per `productKey + storeId`
+- `renameProductPrices(current, oldKey, newName)` — moves prices to another product name, merging duplicates
+- `MAX_PRICE_HISTORY = 1000` — cap for `priceHistory` array
 
 ### Money
 
-All prices stored as **integers (cents)** in the store. Use `formatCurrency(cents)` to display. Store actions accept reais (floats) and multiply by 100 internally. `calcEstimated()` and `calcActual()` in `lib/utils.ts` sum item prices.
+All prices stored as **integers (cents)** in the store. Use `formatCurrency(cents)` to display. List and item actions accept reais (floats) and multiply by 100 internally; the price actions (`updateProductPrice`, `addProductPrice`) take cents. `calcEstimated()` and `calcActual()` in `lib/utils.ts` sum item prices.
 
 ### Unit field
 
@@ -151,7 +168,7 @@ Item units use the typed `Unit = 'UN' | 'KG' | 'G' | 'L' | 'ML' | 'CX' | 'PCT'` 
 
 ### Currency input
 
-`<CurrencyInput value={cents} onChange={setCents} />` — accepts/emits integers (cents). Store actions take reais (floats), so divide by 100 at the call site: `estimatedPrice: price / 100`.
+`<CurrencyInput value={cents} onChange={setCents} />` — accepts/emits integers (cents). List and item actions take reais (floats), so divide by 100 at the call site: `estimatedPrice: price / 100`.
 
 ### Toast notifications
 
@@ -189,11 +206,11 @@ When `sortBy === 'store'`, `storeGroups` is a `[storeId | undefined, Item[]][]` 
 
 ### Statistics (`use-statistics.ts`)
 
-`useStatistics(period)` computes aggregated purchase data from `history`. Returns `totalSpent`, `avgPerList`, `listsCompleted`, `categoryStats`, `topItems`, `suggestions`, `monthlyData`, `maxMonthly`, `hasData`. Period options: `'last-month'` | `'last-3-months'` | `'last-6-months'` | `'this-year'` | `'all'`.
+`useStatistics(period)` computes aggregated purchase data from `history`. Returns `totalSpent`, `avgPerList`, `listsCompleted`, `categoryStats`, `topItems`, `suggestions`, `monthlyData`, `maxMonthly`, `hasData`. Period options: `'last-month'` | `'last-3-months'` | `'last-6-months'` | `'this-year'` | `'all'`. Dates are stored in UTC; months are grouped by the user's local date, so never slice the ISO string to get a day or month.
 
 ### List templates (`lib/templates.ts`)
 
-`TEMPLATES` is an array of 4 pre-built templates: `mercado-basico`, `churrasco`, `faxina`, `festa`. Each has `id`, `name`, `description`, and `items: TemplateItem[]` (name, quantity, unit, categoryId, priority). Used on the new-list flow to pre-populate items.
+`TEMPLATES` is an array of 4 pre-built templates: `mercado-basico`, `churrasco`, `faxina`, `festa`. Each has `id`, `name`, `description`, and `items: TemplateItem[]` (name, quantity, unit, categoryId, priority). Used on the new-list flow to pre-populate items. Templates saved by the user (`UserTemplate`) live in the store (`userTemplates`) and are listed before these.
 
 ### Price alert (`lib/price-alert.ts`)
 
@@ -245,7 +262,7 @@ Note: `cat-mercado` ID is kept for backward compatibility — it was renamed fro
 
 The app includes a globally decoupled price comparator that tracks item prices across different stores.
 
-- Store state: `stores` contains default and custom stores. `productPrices` tracks `{ productKey, productName, storeId, price, updatedAt }`. `priceHistory` serves as a historical log (capped at `MAX_PRICE_HISTORY = 500`).
+- Store state: `stores` contains default and custom stores. `productPrices` tracks `{ productKey, productName, storeId, price, updatedAt }`. `priceHistory` serves as a historical log (capped at `MAX_PRICE_HISTORY = 1000`).
 - Duplicate validation: `addItem` / `updateItem` strictly prevent adding items with the exact same name in a single list.
 - Price badges: In `list-detail-client.tsx`, items display badges via `getPriceAlert()`: green for "Best price", outline for "Tie", and amber ("↓ Loja · -R$ X,XX") showing where to save and how much.
 - Suggestions: When adding an item, a `<SuggestionHint>` appears with the minimum and average prices (if different), allowing 1-click apply of store and price.
@@ -258,12 +275,28 @@ The store's `setItem` wrapper catches `DOMException` with name `QuotaExceededErr
 
 ### Store versioning and migration
 
-The store uses `version: 5` in the persist config. The `migrate` function runs automatically on version mismatch:
+The persisted schema is v7 (`STORE_VERSION` in `store/migrations.ts`). `migrateState(persisted, fromVersion)` runs automatically on version mismatch, and also on backup import:
 
 - v0 → v1: renames "Mercado" → "Mercearia", inserts `cat-congelados` and `cat-utilidades`.
 - v1 → v2: assigns sequential `order` values to items that lack the field.
 - v2 → v3: initializes `stores` with default stores and creates an empty array for `priceHistory`.
 - v3 → v4: inserts any new default stores that might be missing in the existing state.
 - v4 → v5: seeds `productPrices` from `priceHistory` (latest price per product+store pair).
+- v5 → v6: initializes `userTemplates`.
+- v6 → v7: removes duplicated `productPrices`, keeping the most recent per product+store pair.
 
-When adding future breaking changes, bump the version and extend `migrate` with a `fromVersion < N` block.
+When adding future breaking changes, bump `STORE_VERSION`, extend `migrateState` with a `fromVersion < N` block and add a test to `migrations.test.ts`. Keep the function pure (never mutate the input).
+
+### Backup (`store/backup.ts`)
+
+`buildBackup(state)` produces the exported JSON, including `schemaVersion`. `parseBackup(raw)` validates every record, migrates the data to the current schema and throws `InvalidBackupError` (with the `path` of the invalid field) instead of importing bad data. Files without `schemaVersion` have their version inferred from the fields present. When adding a persisted field, add it to `PersistedState`, `buildBackup`, `parseBackup` and `importData`.
+
+### Service worker (`public/sw.js`)
+
+Static files (`/_next/static/`, `/icons/`) are cache-first; pages are network-first with fallback to the cached page, then to `/dashboard`. Only `res.ok` responses are cached, and `activate` removes errors stored by previous versions without discarding the good entries. Registered in production only: test changes with `npm run build && npm run start`.
+
+Known limitation: only pages opened by a full load are cached. A page reached by a click inside the app (client-side navigation) is not, so opening it offline shows the content of `/dashboard`.
+
+### Tests
+
+Use `resetAppStore(state?)` from `@/test/reset-app-store` in `beforeEach` instead of mocking `useAppStore`: tests run against the real actions, and new actions don't break existing mocks.
