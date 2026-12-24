@@ -25,9 +25,9 @@ function DragGhostCard({ item }: { item: Item }) {
   return (
     <Card className="shadow-2xl ring-2 ring-[var(--primary)] opacity-50 rotate-1">
       <CardContent className="p-3 flex items-center gap-3">
-        <GripVertical className="h-4 w-4 text-[var(--primary)] shrink-0" />
         <span className="font-medium flex-1 truncate">{item.name}</span>
         <span className="text-sm text-[var(--muted-foreground)]">{item.quantity}×</span>
+        <GripVertical className="h-4 w-4 text-[var(--primary)] shrink-0" />
       </CardContent>
     </Card>
   )

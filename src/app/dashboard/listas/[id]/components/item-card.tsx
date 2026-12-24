@@ -83,17 +83,6 @@ export const SortableItemCard = React.memo(function SortableItemCard({
         )}
       >
         <CardContent className={cn('flex items-center gap-3', shoppingMode ? 'p-4' : 'p-3')}>
-          {isDraggable && (
-            <button
-              {...listeners}
-              className="shrink-0 cursor-grab active:cursor-grabbing touch-none flex items-center justify-center h-10 w-10 md:h-6 md:w-6 text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
-              aria-label="Arrastar para reordenar"
-              tabIndex={-1}
-            >
-              <GripVertical className="h-4 w-4" />
-            </button>
-          )}
-
           {selectionMode && (
             <Checkbox
               checked={!!isSelected}
@@ -233,6 +222,18 @@ export const SortableItemCard = React.memo(function SortableItemCard({
                   )}
                 />
               )}
+            </button>
+          )}
+
+          {/* Na borda direita: alcance do polegar de quem é destro */}
+          {isDraggable && (
+            <button
+              {...listeners}
+              className="shrink-0 -mr-2 md:mr-0 cursor-grab active:cursor-grabbing touch-none flex items-center justify-center h-10 w-10 md:h-6 md:w-6 text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
+              aria-label="Arrastar para reordenar"
+              tabIndex={-1}
+            >
+              <GripVertical className="h-4 w-4" />
             </button>
           )}
         </CardContent>
