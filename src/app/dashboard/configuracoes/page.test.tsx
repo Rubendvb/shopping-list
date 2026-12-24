@@ -109,6 +109,21 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('backup — nome do arquivo', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+  })
+
+  it('usa a data local, não a data em UTC', async () => {
+    vi.stubEnv('TZ', 'America/Sao_Paulo')
+    vi.useFakeTimers({ now: new Date(2026, 4, 31, 22, 0), toFake: ['Date'] })
+    await exportBackup()
+    const link = vi.mocked(HTMLAnchorElement.prototype.click).mock.contexts[0]
+    expect((link as HTMLAnchorElement).download).toBe('listafacil-backup-2026-05-31.json')
+  })
+})
+
 describe('backup — templates do usuário', () => {
   it('exporta userTemplates', async () => {
     useAppStore.setState({ userTemplates: [template('t1')] })

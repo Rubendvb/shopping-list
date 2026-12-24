@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useAppStore } from '@/store/use-app-store'
 import { useShallow } from 'zustand/react/shallow'
+import { toLocalDateKey } from '@/lib/utils'
 import type { ItemSummary, PriceRecord } from '@/types'
 
 export const periodOptions = [
@@ -56,7 +57,7 @@ export function getPeriodCutoff(period: Period): Date | null {
 
 /** `YYYY-MM` in the user's time zone. Stored dates are UTC, so slicing them gives the UTC month. */
 function monthKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+  return toLocalDateKey(date).slice(0, 7)
 }
 
 function getMonthsInPeriod(period: Period): string[] | null {

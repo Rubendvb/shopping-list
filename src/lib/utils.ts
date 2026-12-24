@@ -12,6 +12,13 @@ export function normalizeText(s: string): string {
     .toLowerCase()
 }
 
+/** `YYYY-MM-DD` in the user's time zone. `toISOString()` gives the UTC date, a day ahead at night. */
+export function toLocalDateKey(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
 export function formatCurrency(cents: number): string {
   return new Intl.NumberFormat('pt-BR', {
     style: 'currency',

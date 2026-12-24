@@ -17,7 +17,7 @@ const urlOf = (req: Req | string) => new URL(typeof req === 'string' ? req : req
 
 let stored: Map<string, Map<string, Res>>
 let listeners: Record<string, (event: unknown) => void>
-const fetchMock = vi.fn<(req: Req) => Promise<Res>>()
+const fetchMock = vi.fn<(req: Req | string) => Promise<Res>>()
 
 const caches = {
   keys: async () => [...stored.keys()],
@@ -28,7 +28,7 @@ const caches = {
     return {
       keys: async () => [...entries.keys()].map((url) => ({ url, mode: 'cors' })),
       match: async (req: Req | string) => entries.get(urlOf(req)),
-      put: async (req: Req, res: Res) => void entries.set(urlOf(req), res),
+      put: async (req: Req | string, res: Res) => void entries.set(urlOf(req), res),
       delete: async (req: Req | string) => entries.delete(urlOf(req)),
     }
   },
@@ -36,11 +36,12 @@ const caches = {
     [...stored.values()].map((entries) => entries.get(urlOf(req))).find(Boolean),
 }
 
-async function dispatch(type: string, request?: Req): Promise<Res | undefined> {
+async function dispatch(type: string, request?: Req, data?: unknown): Promise<Res | undefined> {
   const pending: Promise<unknown>[] = []
   let answer: Promise<Res> | undefined
   listeners[type]({
     request,
+    data,
     waitUntil: (p: Promise<unknown>) => pending.push(p),
     respondWith: (p: Promise<Res>) => (answer = p),
   })
@@ -104,5 +105,28 @@ describe('service worker', () => {
     await dispatch('fetch', page('/dashboard'))
     fetchMock.mockRejectedValueOnce(new TypeError('offline'))
     expect((await dispatch('fetch', page('/')))?.body).toBe('Início')
+  })
+
+  describe('page opened by a click inside the app', () => {
+    const cachePage = (url: string) => dispatch('message', undefined, { type: 'CACHE_PAGE', url })
+
+    it('is available offline', async () => {
+      fetchMock.mockResolvedValueOnce(response(200, 'Feira'))
+      await cachePage('/dashboard/listas/l1')
+      fetchMock.mockRejectedValueOnce(new TypeError('offline'))
+      expect((await dispatch('fetch', page('/dashboard/listas/l1')))?.body).toBe('Feira')
+    })
+
+    it('keeps the last good copy when the server fails or the device is offline', async () => {
+      fetchMock.mockResolvedValueOnce(response(200, 'Feira'))
+      await cachePage('/dashboard/listas/l1')
+      fetchMock.mockResolvedValueOnce(response(503, 'erro'))
+      await cachePage('/dashboard/listas/l1')
+      fetchMock.mockRejectedValueOnce(new TypeError('offline'))
+      await cachePage('/dashboard/listas/l1')
+
+      fetchMock.mockRejectedValueOnce(new TypeError('offline'))
+      expect((await dispatch('fetch', page('/dashboard/listas/l1')))?.body).toBe('Feira')
+    })
   })
 })

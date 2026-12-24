@@ -20,7 +20,7 @@ import type { ImportDataInput } from '@/store/store-types'
 import { useMounted } from '@/hooks/use-mounted'
 import { Skeleton } from '@/components/ui/skeleton'
 import { toast } from '@/hooks/use-toast'
-import { cn } from '@/lib/utils'
+import { cn, toLocalDateKey } from '@/lib/utils'
 
 const CLEAN_DAY_OPTIONS = [
   { value: 30, label: '30 dias' },
@@ -80,7 +80,7 @@ export default function ConfiguracoesPage() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `listafacil-backup-${new Date().toISOString().slice(0, 10)}.json`
+    a.download = `listafacil-backup-${toLocalDateKey(new Date())}.json`
     a.click()
     URL.revokeObjectURL(url)
     toast('Backup exportado com sucesso', 'success')

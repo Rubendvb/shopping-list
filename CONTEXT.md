@@ -520,7 +520,7 @@ Usar `<ConfirmDialog>` de `@/components/ui/confirm-dialog` ao invés de `window.
 
 Só respostas com `res.ok` vão para o cache.
 
-**Limitação conhecida:** só páginas abertas por carregamento completo ficam em cache. Uma página aberta por clique dentro do app não fica, e offline mostra o conteúdo de `/dashboard`.
+**Páginas abertas por clique:** a navegação dentro do app não pede o HTML da página, então `<PwaRegister>` envia a mensagem `CACHE_PAGE` a cada troca de rota e o service worker guarda aquela página. Uma página nunca aberta com internet naquele aparelho (uma lista criada offline, por exemplo) mostra o conteúdo de `/dashboard`.
 
 **Registro:** `<PwaRegister>` (`components/pwa-register.tsx`) é um client component que chama `navigator.serviceWorker.register('/sw.js')` no `useEffect`. Montado em `dashboard/layout.tsx`. Falhas de registro são silenciosas (best-effort).
 

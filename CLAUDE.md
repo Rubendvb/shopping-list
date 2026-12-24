@@ -64,7 +64,7 @@ src/
       progress.tsx          # Progress bar primitive
       skeleton.tsx          # Skeleton loading primitive
     global-search.tsx # Cmd+K / Ctrl+K search modal (across all active lists)
-    pwa-register.tsx  # Registers public/sw.js on mount (client component, mounted in dashboard/layout.tsx)
+    pwa-register.tsx  # Registers public/sw.js on mount and has it cache each page opened (client component, mounted in dashboard/layout.tsx)
     error-boundary.tsx# React error boundary wrapper
     sidebar.tsx       # Navigation sidebar with mobile hamburger
     theme-toggle.tsx  # Dark/light mode toggle
@@ -206,7 +206,7 @@ When `sortBy === 'store'`, `storeGroups` is a `[storeId | undefined, Item[]][]` 
 
 ### Statistics (`use-statistics.ts`)
 
-`useStatistics(period)` computes aggregated purchase data from `history`. Returns `totalSpent`, `avgPerList`, `listsCompleted`, `categoryStats`, `topItems`, `suggestions`, `monthlyData`, `maxMonthly`, `hasData`. Period options: `'last-month'` | `'last-3-months'` | `'last-6-months'` | `'this-year'` | `'all'`. Dates are stored in UTC; months are grouped by the user's local date, so never slice the ISO string to get a day or month.
+`useStatistics(period)` computes aggregated purchase data from `history`. Returns `totalSpent`, `avgPerList`, `listsCompleted`, `categoryStats`, `topItems`, `suggestions`, `monthlyData`, `maxMonthly`, `hasData`. Period options: `'last-month'` | `'last-3-months'` | `'last-6-months'` | `'this-year'` | `'all'`. Dates are stored in UTC; months are grouped by the user's local date, so never slice the ISO string to get a day or month (use `toLocalDateKey()` from `lib/utils.ts`).
 
 ### List templates (`lib/templates.ts`)
 
@@ -295,7 +295,7 @@ When adding future breaking changes, bump `STORE_VERSION`, extend `migrateState`
 
 Static files (`/_next/static/`, `/icons/`) are cache-first; pages are network-first with fallback to the cached page, then to `/dashboard`. Only `res.ok` responses are cached, and `activate` removes errors stored by previous versions without discarding the good entries. Registered in production only: test changes with `npm run build && npm run start`.
 
-Known limitation: only pages opened by a full load are cached. A page reached by a click inside the app (client-side navigation) is not, so opening it offline shows the content of `/dashboard`.
+Navigation inside the app never requests the page's HTML, so `PwaRegister` sends the worker a `CACHE_PAGE` message on every route change and the worker stores that page. A page never opened online on the device (a list created offline, for example) still falls back to the content of `/dashboard`.
 
 ### Tests
 

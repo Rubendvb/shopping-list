@@ -72,3 +72,19 @@ self.addEventListener('fetch', (event) => {
     )
   }
 })
+
+// Sent by PwaRegister for every page opened, including by a click inside the app, which does not
+// go through the 'navigate' branch above.
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'CACHE_PAGE') return
+  const { url } = event.data
+  event.waitUntil(
+    fetch(url)
+      .then(async (res) => {
+        if (res.ok) await (await caches.open(PAGES_CACHE)).put(url, res)
+      })
+      .catch(() => {
+        /* offline: keep the copy already stored */
+      })
+  )
+})
