@@ -228,3 +228,22 @@ describe('ListDetailClient — toggle intercept', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
+
+describe('ListDetailClient — selection mode', () => {
+  it('toggles the selection when clicking anywhere on the item, and once on the checkbox', async () => {
+    const user = userEvent.setup()
+    renderList()
+
+    await user.click(screen.getByRole('button', { name: 'Modo de seleção' }))
+    expect(screen.getAllByRole('checkbox')[0]).not.toBeChecked()
+
+    await user.click(screen.getByText('Arroz'))
+    expect(screen.getAllByRole('checkbox')[0]).toBeChecked()
+
+    await user.click(screen.getByText('Arroz'))
+    expect(screen.getAllByRole('checkbox')[0]).not.toBeChecked()
+
+    await user.click(screen.getAllByRole('checkbox')[0])
+    expect(screen.getAllByRole('checkbox')[0]).toBeChecked()
+  })
+})

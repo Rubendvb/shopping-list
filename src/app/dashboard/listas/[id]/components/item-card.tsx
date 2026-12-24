@@ -73,10 +73,12 @@ export const SortableItemCard = React.memo(function SortableItemCard({
   return (
     <div ref={setNodeRef} style={style} {...attributes}>
       <Card
+        onClick={selectionMode ? () => onSelect?.(item.id) : undefined}
         className={cn(
           'transition-opacity group animate-in fade-in slide-in-from-top-2 duration-200 motion-reduce:animate-none',
           item.isPurchased && !selectionMode && 'opacity-60',
           isDragging && 'opacity-30',
+          selectionMode && 'cursor-pointer select-none touch-manipulation',
           selectionMode && isSelected && 'ring-2 ring-[var(--primary)]'
         )}
       >
@@ -96,6 +98,8 @@ export const SortableItemCard = React.memo(function SortableItemCard({
             <Checkbox
               checked={!!isSelected}
               onCheckedChange={() => onSelect?.(item.id)}
+              // O card inteiro já seleciona: sem isso o clique contaria duas vezes
+              onClick={(e) => e.stopPropagation()}
               aria-label={isSelected ? 'Desselecionar item' : 'Selecionar item'}
               className="shrink-0 h-5 w-5"
             />
