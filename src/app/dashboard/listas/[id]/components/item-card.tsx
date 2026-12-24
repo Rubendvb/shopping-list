@@ -75,10 +75,10 @@ export const SortableItemCard = React.memo(function SortableItemCard({
       <Card
         onClick={selectionMode ? () => onSelect?.(item.id) : undefined}
         className={cn(
-          'transition-opacity group animate-in fade-in slide-in-from-top-2 duration-200 motion-reduce:animate-none',
+          'select-none transition-opacity group animate-in fade-in slide-in-from-top-2 duration-200 motion-reduce:animate-none',
           item.isPurchased && !selectionMode && 'opacity-60',
           isDragging && 'opacity-30',
-          selectionMode && 'cursor-pointer select-none touch-manipulation',
+          selectionMode && 'cursor-pointer touch-manipulation',
           selectionMode && isSelected && 'ring-2 ring-[var(--primary)]'
         )}
       >
