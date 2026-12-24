@@ -143,9 +143,7 @@ export const createListsSlice: StateCreator<AppStore, [], [], ListsSlice> = (set
     }
 
     set((s) => ({
-      lists: s.lists.map((l) =>
-        l.id === id ? { ...l, isCompleted: true, updatedAt: now() } : l
-      ),
+      lists: s.lists.map((l) => (l.id === id ? { ...l, isCompleted: true, updatedAt: now() } : l)),
       history: [entry, ...s.history],
     }))
   },

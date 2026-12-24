@@ -21,7 +21,16 @@ export const useAppStore = create<AppStore>()(
       ...createCategoriesSlice(...a),
       ...createStoresSlice(...a),
 
-      importData: ({ lists, items, categories, history, stores, priceHistory, productPrices, userTemplates }: ImportDataInput) => {
+      importData: ({
+        lists,
+        items,
+        categories,
+        history,
+        stores,
+        priceHistory,
+        productPrices,
+        userTemplates,
+      }: ImportDataInput) => {
         const [set] = a
         set((s) => ({
           lists,

@@ -1,4 +1,12 @@
-import type { List, Item, Category, Store, PriceRecord, ProductPrice, PurchaseHistory } from '@/types'
+import type {
+  List,
+  Item,
+  Category,
+  Store,
+  PriceRecord,
+  ProductPrice,
+  PurchaseHistory,
+} from '@/types'
 import type { UserTemplate } from '@/lib/templates'
 import type { ListsSlice } from './slices/lists-slice'
 import type { ItemsSlice } from './slices/items-slice'
@@ -22,4 +30,9 @@ export interface DataSlice {
 }
 
 /** Combined type used as the StateCreator bound for all slices */
-export type AppStore = ListsSlice & ItemsSlice & PricesSlice & CategoriesSlice & StoresSlice & DataSlice
+export type AppStore = ListsSlice &
+  ItemsSlice &
+  PricesSlice &
+  CategoriesSlice &
+  StoresSlice &
+  DataSlice

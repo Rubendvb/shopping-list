@@ -163,7 +163,17 @@ export function useStatistics(period: Period): StatisticsResult {
       }
     }
 
-    return { totalSpent, avgPerList, categoryStats, topItems, suggestions, maxCategory, monthlyData, maxMonthly, totalSavings }
+    return {
+      totalSpent,
+      avgPerList,
+      categoryStats,
+      topItems,
+      suggestions,
+      maxCategory,
+      monthlyData,
+      maxMonthly,
+      totalSavings,
+    }
   }, [filteredHistory, period, priceHistory])
 
   return {

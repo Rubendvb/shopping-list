@@ -279,7 +279,11 @@ export function AddItemForm({ listId, categories, stores }: AddItemFormProps) {
               Preço acima do histórico. Melhor encontrado: {formatCurrency(suggestion.minPrice)}
             </p>
           )}
-          {priceAlert && <div className="mt-3"><PriceAlertBanner alert={priceAlert} /></div>}
+          {priceAlert && (
+            <div className="mt-3">
+              <PriceAlertBanner alert={priceAlert} />
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -310,9 +314,7 @@ export function AddItemForm({ listId, categories, stores }: AddItemFormProps) {
                 />
               </PriceTagScanner>
             </div>
-            {suggestion && !price && (
-              <SuggestionHint data={suggestion} onApply={applySuggestion} />
-            )}
+            {suggestion && !price && <SuggestionHint data={suggestion} onApply={applySuggestion} />}
             {priceAboveSuggestion && suggestion && (
               <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />

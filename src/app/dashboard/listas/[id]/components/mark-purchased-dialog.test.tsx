@@ -41,7 +41,11 @@ describe('MarkPurchasedDialog', () => {
 
   it('renders the item name in the description', () => {
     render(
-      <MarkPurchasedDialog item={makeItem({ name: 'Feijão' })} onConfirm={onConfirm} onCancel={onCancel} />
+      <MarkPurchasedDialog
+        item={makeItem({ name: 'Feijão' })}
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      />
     )
     // Item name appears inside the dialog description
     expect(within(screen.getByRole('dialog')).getByText('Feijão')).toBeInTheDocument()
@@ -50,29 +54,33 @@ describe('MarkPurchasedDialog', () => {
   it('pre-fills the price input with estimatedPrice when provided', () => {
     // estimatedPrice = 1990 cents = R$ 19,90
     render(
-      <MarkPurchasedDialog item={makeItem({ estimatedPrice: 1990 })} onConfirm={onConfirm} onCancel={onCancel} />
+      <MarkPurchasedDialog
+        item={makeItem({ estimatedPrice: 1990 })}
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      />
     )
     const input = screen.getByPlaceholderText('R$ 0,00') as HTMLInputElement
     expect(normalizeValue(input.value)).toBe('R$ 19,90')
   })
 
   it('starts with empty price when estimatedPrice is undefined', () => {
-    render(
-      <MarkPurchasedDialog item={makeItem()} onConfirm={onConfirm} onCancel={onCancel} />
-    )
+    render(<MarkPurchasedDialog item={makeItem()} onConfirm={onConfirm} onCancel={onCancel} />)
     expect(screen.getByPlaceholderText('R$ 0,00')).toHaveValue('')
   })
 
   it('"Confirmar com preço" button is disabled when price is empty', () => {
-    render(
-      <MarkPurchasedDialog item={makeItem()} onConfirm={onConfirm} onCancel={onCancel} />
-    )
+    render(<MarkPurchasedDialog item={makeItem()} onConfirm={onConfirm} onCancel={onCancel} />)
     expect(screen.getByRole('button', { name: /confirmar com preço/i })).toBeDisabled()
   })
 
   it('"Confirmar com preço" button is enabled when price is set', () => {
     render(
-      <MarkPurchasedDialog item={makeItem({ estimatedPrice: 500 })} onConfirm={onConfirm} onCancel={onCancel} />
+      <MarkPurchasedDialog
+        item={makeItem({ estimatedPrice: 500 })}
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      />
     )
     expect(screen.getByRole('button', { name: /confirmar com preço/i })).toBeEnabled()
   })
@@ -80,7 +88,11 @@ describe('MarkPurchasedDialog', () => {
   it('clicking "Confirmar com preço" calls onConfirm with item id and price in cents', async () => {
     const user = userEvent.setup()
     render(
-      <MarkPurchasedDialog item={makeItem({ estimatedPrice: 1000 })} onConfirm={onConfirm} onCancel={onCancel} />
+      <MarkPurchasedDialog
+        item={makeItem({ estimatedPrice: 1000 })}
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      />
     )
     await user.click(screen.getByRole('button', { name: /confirmar com preço/i }))
     expect(onConfirm).toHaveBeenCalledOnce()
@@ -89,9 +101,7 @@ describe('MarkPurchasedDialog', () => {
 
   it('clicking "Marcar sem preço" calls onConfirm with item id and undefined', async () => {
     const user = userEvent.setup()
-    render(
-      <MarkPurchasedDialog item={makeItem()} onConfirm={onConfirm} onCancel={onCancel} />
-    )
+    render(<MarkPurchasedDialog item={makeItem()} onConfirm={onConfirm} onCancel={onCancel} />)
     await user.click(screen.getByRole('button', { name: /marcar sem preço/i }))
     expect(onConfirm).toHaveBeenCalledOnce()
     expect(onConfirm).toHaveBeenCalledWith('item-1', undefined, undefined)
@@ -99,9 +109,7 @@ describe('MarkPurchasedDialog', () => {
 
   it('clicking "Cancelar" calls onCancel and does not call onConfirm', async () => {
     const user = userEvent.setup()
-    render(
-      <MarkPurchasedDialog item={makeItem()} onConfirm={onConfirm} onCancel={onCancel} />
-    )
+    render(<MarkPurchasedDialog item={makeItem()} onConfirm={onConfirm} onCancel={onCancel} />)
     await user.click(screen.getByRole('button', { name: /cancelar/i }))
     expect(onCancel).toHaveBeenCalledOnce()
     expect(onConfirm).not.toHaveBeenCalled()
@@ -109,7 +117,11 @@ describe('MarkPurchasedDialog', () => {
 
   it('pressing Enter in the price input triggers confirmation', () => {
     render(
-      <MarkPurchasedDialog item={makeItem({ estimatedPrice: 750 })} onConfirm={onConfirm} onCancel={onCancel} />
+      <MarkPurchasedDialog
+        item={makeItem({ estimatedPrice: 750 })}
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      />
     )
     fireEvent.keyDown(screen.getByPlaceholderText('R$ 0,00'), { key: 'Enter' })
     expect(onConfirm).toHaveBeenCalledOnce()
@@ -119,7 +131,11 @@ describe('MarkPurchasedDialog', () => {
   it('shows the estimated price hint when the user clears the price', async () => {
     const user = userEvent.setup()
     render(
-      <MarkPurchasedDialog item={makeItem({ estimatedPrice: 1000 })} onConfirm={onConfirm} onCancel={onCancel} />
+      <MarkPurchasedDialog
+        item={makeItem({ estimatedPrice: 1000 })}
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      />
     )
     // Hint is hidden while price matches estimatedPrice
     expect(screen.queryByText(/estimado/i)).not.toBeInTheDocument()

@@ -21,20 +21,14 @@ describe('EmojiColorPicker', () => {
   it('renders all emoji options as buttons', () => {
     renderPicker()
     for (const e of EMOJI_OPTIONS) {
-      expect(
-        screen.getByRole('button', { name: new RegExp(e) })
-      ).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: new RegExp(e) })).toBeInTheDocument()
     }
   })
 
   it('marks the active emoji with aria-pressed="true"', () => {
     renderPicker({ emoji: '🛒' })
-    expect(
-      screen.getByRole('button', { name: /🛒/ })
-    ).toHaveAttribute('aria-pressed', 'true')
-    expect(
-      screen.getByRole('button', { name: /🏪/ })
-    ).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: /🛒/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /🏪/ })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('calls onEmojiChange with the clicked emoji', async () => {

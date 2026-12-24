@@ -127,7 +127,9 @@ export const SortableItemCard = React.memo(function SortableItemCard({
                 className={cn(
                   'font-medium',
                   shoppingMode && 'text-lg',
-                  item.isPurchased && !selectionMode && 'line-through text-[var(--muted-foreground)]'
+                  item.isPurchased &&
+                    !selectionMode &&
+                    'line-through text-[var(--muted-foreground)]'
                 )}
               >
                 {item.name}
@@ -174,16 +176,15 @@ export const SortableItemCard = React.memo(function SortableItemCard({
                   )}
                   {priceAlert?.status === 'above' && priceAlert.betterStoreNames.length > 0 && (
                     <Badge variant="warning" className="text-xs">
-                      ↓ {priceAlert.betterStoreNames.join(', ')} · -{formatCurrency(priceAlert.savings)}
+                      ↓ {priceAlert.betterStoreNames.join(', ')} · -
+                      {formatCurrency(priceAlert.savings)}
                     </Badge>
                   )}
                 </>
               )}
             </div>
             {!shoppingMode && !selectionMode && item.notes && (
-              <p className="text-xs text-[var(--muted-foreground)] mt-0.5 truncate">
-                {item.notes}
-              </p>
+              <p className="text-xs text-[var(--muted-foreground)] mt-0.5 truncate">{item.notes}</p>
             )}
           </div>
 
@@ -196,7 +197,8 @@ export const SortableItemCard = React.memo(function SortableItemCard({
               )}
               {item.estimatedPrice && (
                 <p className="text-xs text-[var(--muted-foreground)]">
-                  {formatCurrency(item.estimatedPrice)}/{normalizeUnit(item.unit) ? unitAbbr(normalizeUnit(item.unit)!) : 'un'}
+                  {formatCurrency(item.estimatedPrice)}/
+                  {normalizeUnit(item.unit) ? unitAbbr(normalizeUnit(item.unit)!) : 'un'}
                 </p>
               )}
             </div>

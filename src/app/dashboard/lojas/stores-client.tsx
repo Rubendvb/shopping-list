@@ -20,8 +20,21 @@ import { toast } from '@/hooks/use-toast'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 
 const EMOJI_SUGGESTIONS = [
-  '🏪', '🏬', '🛒', '🛍️', '🏢', '🏦', '🚗', '🌐', '📦',
-  '🍊', '🟡', '🔵', '🟢', '🔴', '⭐',
+  '🏪',
+  '🏬',
+  '🛒',
+  '🛍️',
+  '🏢',
+  '🏦',
+  '🚗',
+  '🌐',
+  '📦',
+  '🍊',
+  '🟡',
+  '🔵',
+  '🟢',
+  '🔴',
+  '⭐',
 ]
 
 export function StoresClient() {
@@ -149,9 +162,7 @@ export function StoresClient() {
           <Card>
             <CardContent className="flex flex-col items-center justify-center py-10 text-center">
               <Building2 className="h-8 w-8 text-[var(--muted-foreground)] mb-3" />
-              <p className="text-sm text-[var(--muted-foreground)]">
-                Nenhuma loja personalizada
-              </p>
+              <p className="text-sm text-[var(--muted-foreground)]">Nenhuma loja personalizada</p>
             </CardContent>
           </Card>
         ) : (

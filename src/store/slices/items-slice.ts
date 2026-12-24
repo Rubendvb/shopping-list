@@ -1,12 +1,6 @@
 import type { StateCreator } from 'zustand'
 import type { Item, PriceRecord, Priority, Unit } from '@/types'
-import {
-  genId,
-  now,
-  renameProductPrices,
-  upsertProductPrice,
-  MAX_PRICE_HISTORY,
-} from '../helpers'
+import { genId, now, renameProductPrices, upsertProductPrice, MAX_PRICE_HISTORY } from '../helpers'
 import type { AppStore } from '../store-types'
 
 interface AddItemInput {
@@ -183,7 +177,8 @@ export const createItemsSlice: StateCreator<AppStore, [], [], ItemsSlice> = (set
           )
         : s.priceHistory
 
-      if (priceRecord) newPriceHistory = [priceRecord, ...newPriceHistory].slice(0, MAX_PRICE_HISTORY)
+      if (priceRecord)
+        newPriceHistory = [priceRecord, ...newPriceHistory].slice(0, MAX_PRICE_HISTORY)
 
       let newProductPrices = nameChanged
         ? renameProductPrices(s.productPrices, oldProductKey, newName)
@@ -229,8 +224,7 @@ export const createItemsSlice: StateCreator<AppStore, [], [], ItemsSlice> = (set
     const nameKey = item.name.toLowerCase().trim()
     const alreadyThere = items.some(
       (i) =>
-        i.id === item.id ||
-        (i.listId === item.listId && i.name.toLowerCase().trim() === nameKey)
+        i.id === item.id || (i.listId === item.listId && i.name.toLowerCase().trim() === nameKey)
     )
     if (alreadyThere || !lists.some((l) => l.id === item.listId)) return false
 

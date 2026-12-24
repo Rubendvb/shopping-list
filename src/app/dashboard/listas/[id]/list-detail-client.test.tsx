@@ -9,7 +9,9 @@ import type { Item, List } from '@/types'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
-  notFound: () => { throw new Error('Not found') },
+  notFound: () => {
+    throw new Error('Not found')
+  },
 }))
 
 // ─── use-mounted: skip SSR skeleton ──────────────────────────────────────────
@@ -79,7 +81,12 @@ function makeItem(overrides: Partial<Item> = {}): Item {
 
 // Pending items sorted by priority+order: Arroz (0), Feijão (1). Purchased: Café (2).
 const ITEM_NO_PRICE = makeItem({ id: 'item-no-price', name: 'Arroz', order: 0 })
-const ITEM_WITH_PRICE = makeItem({ id: 'item-with-price', name: 'Feijão', actualPrice: 500, order: 1 })
+const ITEM_WITH_PRICE = makeItem({
+  id: 'item-with-price',
+  name: 'Feijão',
+  actualPrice: 500,
+  order: 1,
+})
 const ITEM_PURCHASED = makeItem({ id: 'item-purchased', name: 'Café', isPurchased: true, order: 2 })
 
 const mockState = {

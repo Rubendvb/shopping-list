@@ -4,12 +4,7 @@ import { Download, Upload, AlertTriangle, HardDrive, History, Trash2 } from 'luc
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import {
   Select,
   SelectContent,
@@ -60,23 +55,24 @@ export default function ConfiguracoesPage() {
     return priceHistory.filter((r) => r.recordedAt < cutoffISO).length
   }, [priceHistory, cleanDays])
 
-  if (!mounted) return (
-    <div className="space-y-6">
-      <Skeleton className="h-8 w-36" />
-      <div className="grid gap-6 md:grid-cols-2">
-        {Array.from({ length: 2 }).map((_, i) => (
-          <Card key={i}>
-            <CardContent className="p-6 space-y-4">
-              <Skeleton className="h-5 w-28" />
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-4 w-4/5" />
-              <Skeleton className="h-9 w-36 rounded-md" />
-            </CardContent>
-          </Card>
-        ))}
+  if (!mounted)
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-8 w-36" />
+        <div className="grid gap-6 md:grid-cols-2">
+          {Array.from({ length: 2 }).map((_, i) => (
+            <Card key={i}>
+              <CardContent className="p-6 space-y-4">
+                <Skeleton className="h-5 w-28" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-4/5" />
+                <Skeleton className="h-9 w-36 rounded-md" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       </div>
-    </div>
-  )
+    )
 
   function handleExport() {
     const data = buildBackup(useAppStore.getState())
@@ -142,9 +138,10 @@ export default function ConfiguracoesPage() {
   const storageRaw = localStorage.getItem('listafacil-storage') ?? ''
   const storageSizeBytes = new Blob([storageRaw]).size
   const storageSizeKB = storageSizeBytes / 1024
-  const storageDisplay = storageSizeKB >= 1024
-    ? `${(storageSizeKB / 1024).toFixed(1)} MB`
-    : `${Math.round(storageSizeKB)} KB`
+  const storageDisplay =
+    storageSizeKB >= 1024
+      ? `${(storageSizeKB / 1024).toFixed(1)} MB`
+      : `${Math.round(storageSizeKB)} KB`
   const storageHighAlert = storageSizeBytes > 4 * 1024 * 1024
   const storageWarning = storageSizeBytes > 2 * 1024 * 1024
 
@@ -189,10 +186,12 @@ export default function ConfiguracoesPage() {
                 <HardDrive className="h-4 w-4 text-[var(--muted-foreground)]" />
                 <span className="text-sm font-medium">Armazenamento usado</span>
               </div>
-              <span className={cn(
-                'text-sm font-semibold',
-                storageHighAlert ? 'text-red-500' : storageWarning ? 'text-orange-500' : ''
-              )}>
+              <span
+                className={cn(
+                  'text-sm font-semibold',
+                  storageHighAlert ? 'text-red-500' : storageWarning ? 'text-orange-500' : ''
+                )}
+              >
                 {storageDisplay}
               </span>
             </div>
@@ -200,7 +199,11 @@ export default function ConfiguracoesPage() {
               <div
                 className={cn(
                   'h-2 rounded-full transition-all',
-                  storageHighAlert ? 'bg-red-500' : storageWarning ? 'bg-orange-400' : 'bg-[var(--primary)]'
+                  storageHighAlert
+                    ? 'bg-red-500'
+                    : storageWarning
+                      ? 'bg-orange-400'
+                      : 'bg-[var(--primary)]'
                 )}
                 style={{ width: `${Math.min((storageSizeBytes / (5 * 1024 * 1024)) * 100, 100)}%` }}
               />
@@ -208,7 +211,9 @@ export default function ConfiguracoesPage() {
             {storageHighAlert && (
               <div className="flex items-start gap-2 text-xs text-red-600 dark:text-red-400">
                 <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                <p>Armazenamento alto. Exporte um backup e limpe o histórico para liberar espaço.</p>
+                <p>
+                  Armazenamento alto. Exporte um backup e limpe o histórico para liberar espaço.
+                </p>
               </div>
             )}
           </div>
@@ -275,17 +280,21 @@ export default function ConfiguracoesPage() {
             <div className="flex items-center gap-2 text-[var(--muted-foreground)]">
               <History className="h-4 w-4" />
               <span>
-                {priceHistory.length} {priceHistory.length === 1 ? 'registro' : 'registros'}
-                {' '}(cap: {MAX_PRICE_HISTORY})
+                {priceHistory.length} {priceHistory.length === 1 ? 'registro' : 'registros'} (cap:{' '}
+                {MAX_PRICE_HISTORY})
               </span>
             </div>
             <div className="w-32 bg-[var(--secondary)] rounded-full h-1.5 overflow-hidden">
               <div
                 className={cn(
                   'h-1.5 rounded-full transition-all',
-                  priceHistory.length / MAX_PRICE_HISTORY > 0.8 ? 'bg-orange-400' : 'bg-[var(--primary)]'
+                  priceHistory.length / MAX_PRICE_HISTORY > 0.8
+                    ? 'bg-orange-400'
+                    : 'bg-[var(--primary)]'
                 )}
-                style={{ width: `${Math.min((priceHistory.length / MAX_PRICE_HISTORY) * 100, 100)}%` }}
+                style={{
+                  width: `${Math.min((priceHistory.length / MAX_PRICE_HISTORY) * 100, 100)}%`,
+                }}
               />
             </div>
           </div>
@@ -295,8 +304,8 @@ export default function ConfiguracoesPage() {
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium">Limpar histórico antigo</p>
               <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
-                Remove registros antigos mantendo apenas os mais recentes.
-                Os preços atuais no Comparador não são afetados.
+                Remove registros antigos mantendo apenas os mais recentes. Os preços atuais no
+                Comparador não são afetados.
               </p>
             </div>
             <Button
@@ -336,10 +345,7 @@ export default function ConfiguracoesPage() {
           <div className="space-y-5 mt-2">
             <div className="space-y-1.5">
               <Label>Manter registros dos últimos</Label>
-              <Select
-                value={String(cleanDays)}
-                onValueChange={(v) => setCleanDays(Number(v))}
-              >
+              <Select value={String(cleanDays)} onValueChange={(v) => setCleanDays(Number(v))}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -353,12 +359,14 @@ export default function ConfiguracoesPage() {
               </Select>
             </div>
 
-            <div className={cn(
-              'rounded-lg p-3 text-sm text-center',
-              toRemoveCount > 0
-                ? 'bg-orange-50 dark:bg-orange-950 text-orange-700 dark:text-orange-300'
-                : 'bg-[var(--secondary)] text-[var(--muted-foreground)]'
-            )}>
+            <div
+              className={cn(
+                'rounded-lg p-3 text-sm text-center',
+                toRemoveCount > 0
+                  ? 'bg-orange-50 dark:bg-orange-950 text-orange-700 dark:text-orange-300'
+                  : 'bg-[var(--secondary)] text-[var(--muted-foreground)]'
+              )}
+            >
               {toRemoveCount > 0
                 ? `${toRemoveCount} ${toRemoveCount === 1 ? 'registro será removido' : 'registros serão removidos'}`
                 : 'Nenhum registro antigo para remover'}

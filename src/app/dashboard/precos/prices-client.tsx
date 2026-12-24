@@ -1,7 +1,19 @@
 'use client'
 import { useState, useMemo, useRef, useDeferredValue } from 'react'
 import Link from 'next/link'
-import { Plus, Pencil, Trash2, TrendingDown, Search, X, ChevronDown, ShoppingCart, Tag, BarChart2, Shuffle } from 'lucide-react'
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  TrendingDown,
+  Search,
+  X,
+  ChevronDown,
+  ShoppingCart,
+  Tag,
+  BarChart2,
+  Shuffle,
+} from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -116,7 +128,10 @@ export function PricesClient() {
   const [newProductStoreId, setNewProductStoreId] = useState('')
   const [newProductPrice, setNewProductPrice] = useState<number | undefined>(undefined)
 
-  const [mergeSource, setMergeSource] = useState<{ productKey: string; productName: string } | null>(null)
+  const [mergeSource, setMergeSource] = useState<{
+    productKey: string
+    productName: string
+  } | null>(null)
   const [mergeTargetKey, setMergeTargetKey] = useState('')
   const [confirmMergeOpen, setConfirmMergeOpen] = useState(false)
 
@@ -172,9 +187,7 @@ export function PricesClient() {
   const availableStoresToAdd = useMemo(() => {
     if (!addTarget) return []
     const taken = new Set(
-      productPrices
-        .filter((p) => p.productKey === addTarget.productKey)
-        .map((p) => p.storeId)
+      productPrices.filter((p) => p.productKey === addTarget.productKey).map((p) => p.storeId)
     )
     return stores.filter((s) => !taken.has(s.id))
   }, [addTarget, productPrices, stores])
@@ -265,9 +278,7 @@ export function PricesClient() {
     )
   }
 
-  const editStore = editTarget
-    ? stores.find((s) => s.id === editTarget.storeId)
-    : null
+  const editStore = editTarget ? stores.find((s) => s.id === editTarget.storeId) : null
 
   return (
     <div className="space-y-6 pb-6">
@@ -298,11 +309,25 @@ export function PricesClient() {
               </p>
             </div>
             <div className="text-left space-y-4 w-full max-w-xs">
-              {([
-                { icon: ShoppingCart, title: 'Abra uma lista de compras', desc: 'Selecione ou crie qualquer lista ativa' },
-                { icon: Tag, title: 'Adicione itens com loja e preço', desc: 'Preencha o preço estimado e selecione a loja' },
-                { icon: BarChart2, title: 'Compare e economize', desc: 'Os dados aparecem aqui automaticamente' },
-              ] as const).map(({ icon: Icon, title, desc }, i) => (
+              {(
+                [
+                  {
+                    icon: ShoppingCart,
+                    title: 'Abra uma lista de compras',
+                    desc: 'Selecione ou crie qualquer lista ativa',
+                  },
+                  {
+                    icon: Tag,
+                    title: 'Adicione itens com loja e preço',
+                    desc: 'Preencha o preço estimado e selecione a loja',
+                  },
+                  {
+                    icon: BarChart2,
+                    title: 'Compare e economize',
+                    desc: 'Os dados aparecem aqui automaticamente',
+                  },
+                ] as const
+              ).map(({ icon: Icon, title, desc }, i) => (
                 <div key={i} className="flex items-start gap-3">
                   <div className="shrink-0 h-7 w-7 rounded-full bg-[var(--primary)]/10 text-[var(--primary)] flex items-center justify-center mt-0.5">
                     <Icon className="h-3.5 w-3.5" />
@@ -376,20 +401,22 @@ export function PricesClient() {
             <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((group) => {
                 const { productKey, productName, entries, bestPrice, tieCount } = group
-                const missingStores = stores.filter(
-                  (s) => !entries.some((e) => e.storeId === s.id)
-                )
+                const missingStores = stores.filter((s) => !entries.some((e) => e.storeId === s.id))
                 return (
                   <Card key={productKey}>
                     <CardContent className="p-3 space-y-2.5">
                       <div className="flex items-start justify-between gap-2 min-w-0">
                         <button
-                          onClick={() => setExpandedKey(expandedKey === productKey ? null : productKey)}
+                          onClick={() =>
+                            setExpandedKey(expandedKey === productKey ? null : productKey)
+                          }
                           className="flex items-center gap-1 min-w-0 flex-1 text-left cursor-pointer group/title"
                           aria-expanded={expandedKey === productKey}
                           aria-label={`${expandedKey === productKey ? 'Recolher' : 'Expandir'} histórico de ${productName}`}
                         >
-                          <p className="font-semibold text-sm leading-tight truncate min-w-0">{productName}</p>
+                          <p className="font-semibold text-sm leading-tight truncate min-w-0">
+                            {productName}
+                          </p>
                           <ChevronDown
                             className={cn(
                               'h-3.5 w-3.5 shrink-0 text-[var(--muted-foreground)] transition-transform duration-200 group-hover/title:text-[var(--foreground)]',
@@ -446,17 +473,11 @@ export function PricesClient() {
                                 {formatCurrency(entry.price)}
                               </span>
                               {isTie ? (
-                                <Badge
-                                  variant="outline"
-                                  className="text-xs px-1 py-0 h-4 shrink-0"
-                                >
+                                <Badge variant="outline" className="text-xs px-1 py-0 h-4 shrink-0">
                                   =
                                 </Badge>
                               ) : isBest ? (
-                                <Badge
-                                  variant="success"
-                                  className="text-xs px-1 py-0 h-4 shrink-0"
-                                >
+                                <Badge variant="success" className="text-xs px-1 py-0 h-4 shrink-0">
                                   ↓
                                 </Badge>
                               ) : (
@@ -491,11 +512,15 @@ export function PricesClient() {
                       {/* Spark-chart section — expanded */}
                       {expandedKey === productKey && (
                         <div className="border-t border-[var(--border)] pt-2.5 mt-1 space-y-2">
-                          <p className="text-xs text-[var(--muted-foreground)] font-medium">Tendência de preço</p>
+                          <p className="text-xs text-[var(--muted-foreground)] font-medium">
+                            Tendência de preço
+                          </p>
                           {entries.map((entry) => {
                             const store = stores.find((s) => s.id === entry.storeId)
                             const sparkValues = priceHistory
-                              .filter((r) => r.productKey === productKey && r.storeId === entry.storeId)
+                              .filter(
+                                (r) => r.productKey === productKey && r.storeId === entry.storeId
+                              )
                               .sort((a, b) => a.recordedAt.localeCompare(b.recordedAt))
                               .slice(-10)
                               .map((r) => r.price)
@@ -513,7 +538,9 @@ export function PricesClient() {
                                     </span>
                                   </>
                                 ) : (
-                                  <span className="flex-1 text-xs text-[var(--muted-foreground)] italic">sem histórico</span>
+                                  <span className="flex-1 text-xs text-[var(--muted-foreground)] italic">
+                                    sem histórico
+                                  </span>
                                 )}
                               </div>
                             )
@@ -548,18 +575,10 @@ export function PricesClient() {
               </div>
               <div className="space-y-1">
                 <Label>Novo preço (R$)</Label>
-                <CurrencyInput
-                  autoFocus
-                  value={editPrice}
-                  onChange={setEditPrice}
-                />
+                <CurrencyInput autoFocus value={editPrice} onChange={setEditPrice} />
               </div>
               <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  onClick={() => setEditTarget(null)}
-                >
+                <Button variant="outline" className="flex-1" onClick={() => setEditTarget(null)}>
                   Cancelar
                 </Button>
                 <Button
@@ -606,11 +625,7 @@ export function PricesClient() {
                 <CurrencyInput value={addPrice} onChange={setAddPrice} />
               </div>
               <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  onClick={() => setAddTarget(null)}
-                >
+                <Button variant="outline" className="flex-1" onClick={() => setAddTarget(null)}>
                   Cancelar
                 </Button>
                 <Button
@@ -638,7 +653,10 @@ export function PricesClient() {
       />
 
       {/* Merge source selection dialog */}
-      <Dialog open={!!mergeSource && !confirmMergeOpen} onOpenChange={(o) => !o && setMergeSource(null)}>
+      <Dialog
+        open={!!mergeSource && !confirmMergeOpen}
+        onOpenChange={(o) => !o && setMergeSource(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Mesclar produtos</DialogTitle>
@@ -646,8 +664,8 @@ export function PricesClient() {
           {mergeSource && (
             <div className="space-y-4 mt-2">
               <p className="text-sm text-[var(--muted-foreground)]">
-                Os preços de <strong>{mergeSource.productName}</strong> serão movidos para o produto destino.
-                Em conflito de loja, o preço mais recente é mantido.
+                Os preços de <strong>{mergeSource.productName}</strong> serão movidos para o produto
+                destino. Em conflito de loja, o preço mais recente é mantido.
               </p>
               <div className="space-y-1">
                 <Label>Produto destino</Label>
@@ -736,11 +754,7 @@ export function PricesClient() {
               <CurrencyInput value={newProductPrice} onChange={setNewProductPrice} />
             </div>
             <div className="flex gap-2">
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={() => setNewProductOpen(false)}
-              >
+              <Button variant="outline" className="flex-1" onClick={() => setNewProductOpen(false)}>
                 Cancelar
               </Button>
               <Button

@@ -52,8 +52,8 @@ function MarkPurchasedContent({
             <DialogTitle>Marcar como comprado</DialogTitle>
           </div>
           <DialogDescription className="pt-1">
-            <span className="font-medium text-[var(--foreground)]">{item.name}</span>
-            {' '}não tem preço real registrado. Informe o valor pago ou prossiga sem preço.
+            <span className="font-medium text-[var(--foreground)]">{item.name}</span> não tem preço
+            real registrado. Informe o valor pago ou prossiga sem preço.
           </DialogDescription>
         </DialogHeader>
 

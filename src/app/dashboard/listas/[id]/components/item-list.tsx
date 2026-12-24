@@ -104,9 +104,7 @@ export function ItemList({
     <div className="space-y-2">
       {filtered.length === 0 && (
         <div className="text-center py-12 text-[var(--muted-foreground)]">
-          {listItems.length === 0
-            ? 'Adicione o primeiro item à lista'
-            : 'Nenhum item encontrado'}
+          {listItems.length === 0 ? 'Adicione o primeiro item à lista' : 'Nenhum item encontrado'}
         </div>
       )}
 
@@ -118,9 +116,7 @@ export function ItemList({
               <div key={gStoreId ?? 'no-store'} className="space-y-2">
                 <div className="flex items-center gap-2 pb-1 border-b border-[var(--border)]">
                   <span className="text-base">{store?.icon ?? '🏪'}</span>
-                  <span className="text-sm font-semibold">
-                    {store?.name ?? 'Sem loja'}
-                  </span>
+                  <span className="text-sm font-semibold">{store?.name ?? 'Sem loja'}</span>
                   <Badge variant="secondary" className="text-xs ml-auto">
                     {groupItems.length} ite{groupItems.length === 1 ? 'm' : 'ns'}
                   </Badge>
@@ -157,9 +153,7 @@ export function ItemList({
               />
             ))}
           </SortableContext>
-          <DragOverlay>
-            {activeItem ? <DragGhostCard item={activeItem} /> : null}
-          </DragOverlay>
+          <DragOverlay>{activeItem ? <DragGhostCard item={activeItem} /> : null}</DragOverlay>
         </DndContext>
       ) : (
         <>

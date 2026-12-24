@@ -80,9 +80,9 @@ describe('updateItem — productPrices sync', () => {
 
     store.getState().updateItem(item.id, { isPurchased: true, actualPrice: 15 })
 
-    const entry = store.getState().productPrices.find(
-      (p) => p.productKey === 'arroz' && p.storeId === STORE_ID
-    )
+    const entry = store
+      .getState()
+      .productPrices.find((p) => p.productKey === 'arroz' && p.storeId === STORE_ID)
     expect(entry?.price).toBe(1500)
   })
 
@@ -108,9 +108,9 @@ describe('updateItem — productPrices sync', () => {
     // Edit dialog: passes same actualPrice (unchanged) + new estimatedPrice
     store.getState().updateItem(item.id, { estimatedPrice: 7, actualPrice: 9 })
 
-    const entry = store.getState().productPrices.find(
-      (p) => p.productKey === 'sal' && p.storeId === STORE_ID
-    )
+    const entry = store
+      .getState()
+      .productPrices.find((p) => p.productKey === 'sal' && p.storeId === STORE_ID)
     // estimatedPrice (7 reais = 700 cents) should win because actualPrice didn't change
     expect(entry?.price).toBe(700)
   })
@@ -122,9 +122,9 @@ describe('updateItem — productPrices sync', () => {
     // Both prices in the same update, actualPrice is new
     store.getState().updateItem(item.id, { estimatedPrice: 7, actualPrice: 9 })
 
-    const entry = store.getState().productPrices.find(
-      (p) => p.productKey === 'sal' && p.storeId === STORE_ID
-    )
+    const entry = store
+      .getState()
+      .productPrices.find((p) => p.productKey === 'sal' && p.storeId === STORE_ID)
     expect(entry?.price).toBe(900) // actualPrice (9 reais = 900 cents)
   })
 
@@ -204,10 +204,7 @@ describe('updateItem — rename to a product that already has prices', () => {
 
   it('does not overwrite the newer price when the edit dialog resends unchanged prices', () => {
     store.setState({
-      productPrices: [
-        price('Arros', 'store-x', 1000, OLD),
-        price('Arroz', 'store-x', 2000, NEW),
-      ],
+      productPrices: [price('Arros', 'store-x', 1000, OLD), price('Arroz', 'store-x', 2000, NEW)],
     })
     const recordsBefore = store.getState().priceHistory.length
 
@@ -224,10 +221,7 @@ describe('updateItem — rename to a product that already has prices', () => {
 
   it('records the price when it is changed together with the name', () => {
     store.setState({
-      productPrices: [
-        price('Arros', 'store-x', 1000, OLD),
-        price('Arroz', 'store-x', 2000, NEW),
-      ],
+      productPrices: [price('Arros', 'store-x', 1000, OLD), price('Arroz', 'store-x', 2000, NEW)],
     })
 
     store.getState().updateItem(firstItem(store).id, {

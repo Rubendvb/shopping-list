@@ -183,25 +183,25 @@ productPrices: ProductPrice[]    // tabela atual (upsert); uma entrada por produ
 
 ### Actions
 
-| Action | Descrição |
-| --- | --- |
-| `addList({ name, description?, budget? })` | Cria lista, retorna `id` |
-| `updateList(id, data)` | Atualiza campos parciais de uma lista |
-| `deleteList(id)` | Remove lista + itens + histórico associados |
-| `completeList(id)` | Cria `PurchaseHistory` snapshot e marca `isCompleted: true` |
-| `duplicateList(id)` | Copia lista + itens (`isPurchased: false`), retorna novo `id` |
-| `addItem({ listId, name, ... })` | Adiciona item; retorna `false` se duplicado na lista; faz upsert em `productPrices` com `estimatedPrice` |
-| `updateItem(id, data)` | Atualiza item; propaga renomeação para `priceHistory` e `productPrices`; retorna `false` se duplicado. Campos de preço ausentes do payload preservam o valor atual; campos presentes com `undefined` limpam o valor. Sync de preço: `actualPrice` tem prioridade quando muda (`newActualPrice !== current.actualPrice`); se `actualPrice` não mudou, `estimatedPrice` é sincronizado. |
-| `deleteItem(id)` | Remove item |
-| `reorderItems(listId, orderedIds)` | Atualiza `order` de todos os itens conforme novo array de IDs |
-| `addCategory({ name, icon?, color? })` | Cria categoria personalizada |
-| `deleteCategory(id)` | Remove categoria + limpa `categoryId` nos itens que a referenciavam |
-| `addStore({ name, icon?, color? })` | Cria loja personalizada |
-| `deleteStore(id)` | Remove loja, limpa `storeId` nos itens e remove seus `productPrices` |
-| `updateProductPrice(key, storeId, price)` | Faz upsert global de preço sem alterar itens |
-| `addProductPrice(key, name, storeId, price)` | Adiciona manualmente par loja+preço a um produto |
-| `removeProductPrice(key, storeId)` | Remove registro de preço de uma loja para um produto |
-| `importData({ ... })` | Substitui todo o estado (fluxo de restore) |
+| Action                                       | Descrição                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `addList({ name, description?, budget? })`   | Cria lista, retorna `id`                                                                                                                                                                                                                                                                                                                                                              |
+| `updateList(id, data)`                       | Atualiza campos parciais de uma lista                                                                                                                                                                                                                                                                                                                                                 |
+| `deleteList(id)`                             | Remove lista + itens + histórico associados                                                                                                                                                                                                                                                                                                                                           |
+| `completeList(id)`                           | Cria `PurchaseHistory` snapshot e marca `isCompleted: true`                                                                                                                                                                                                                                                                                                                           |
+| `duplicateList(id)`                          | Copia lista + itens (`isPurchased: false`), retorna novo `id`                                                                                                                                                                                                                                                                                                                         |
+| `addItem({ listId, name, ... })`             | Adiciona item; retorna `false` se duplicado na lista; faz upsert em `productPrices` com `estimatedPrice`                                                                                                                                                                                                                                                                              |
+| `updateItem(id, data)`                       | Atualiza item; propaga renomeação para `priceHistory` e `productPrices`; retorna `false` se duplicado. Campos de preço ausentes do payload preservam o valor atual; campos presentes com `undefined` limpam o valor. Sync de preço: `actualPrice` tem prioridade quando muda (`newActualPrice !== current.actualPrice`); se `actualPrice` não mudou, `estimatedPrice` é sincronizado. |
+| `deleteItem(id)`                             | Remove item                                                                                                                                                                                                                                                                                                                                                                           |
+| `reorderItems(listId, orderedIds)`           | Atualiza `order` de todos os itens conforme novo array de IDs                                                                                                                                                                                                                                                                                                                         |
+| `addCategory({ name, icon?, color? })`       | Cria categoria personalizada                                                                                                                                                                                                                                                                                                                                                          |
+| `deleteCategory(id)`                         | Remove categoria + limpa `categoryId` nos itens que a referenciavam                                                                                                                                                                                                                                                                                                                   |
+| `addStore({ name, icon?, color? })`          | Cria loja personalizada                                                                                                                                                                                                                                                                                                                                                               |
+| `deleteStore(id)`                            | Remove loja, limpa `storeId` nos itens e remove seus `productPrices`                                                                                                                                                                                                                                                                                                                  |
+| `updateProductPrice(key, storeId, price)`    | Faz upsert global de preço sem alterar itens                                                                                                                                                                                                                                                                                                                                          |
+| `addProductPrice(key, name, storeId, price)` | Adiciona manualmente par loja+preço a um produto                                                                                                                                                                                                                                                                                                                                      |
+| `removeProductPrice(key, storeId)`           | Remove registro de preço de uma loja para um produto                                                                                                                                                                                                                                                                                                                                  |
+| `importData({ ... })`                        | Substitui todo o estado (fluxo de restore)                                                                                                                                                                                                                                                                                                                                            |
 
 ### Migração
 
@@ -224,7 +224,7 @@ interface List {
   id: string
   name: string
   description?: string
-  budget?: number       // centavos (R$ × 100)
+  budget?: number // centavos (R$ × 100)
   isCompleted: boolean
   createdAt: string
   updatedAt: string
@@ -235,14 +235,14 @@ interface Item {
   listId: string
   name: string
   quantity: number
-  unit?: Unit           // 'UN' | 'KG' | 'G' | 'L' | 'ML' | 'CX' | 'PCT'
-  estimatedPrice?: number  // centavos
-  actualPrice?: number     // centavos
+  unit?: Unit // 'UN' | 'KG' | 'G' | 'L' | 'ML' | 'CX' | 'PCT'
+  estimatedPrice?: number // centavos
+  actualPrice?: number // centavos
   categoryId?: string
   storeId?: string
   priority: Priority
   isPurchased: boolean
-  order?: number        // posição na ordenação manual
+  order?: number // posição na ordenação manual
   notes?: string
   createdAt: string
   updatedAt: string
@@ -259,17 +259,17 @@ interface Store {
 interface PriceRecord {
   id: string
   productName: string
-  productKey: string    // toLowerCase().trim() — usado como chave de lookup
+  productKey: string // toLowerCase().trim() — usado como chave de lookup
   storeId: string
-  price: number         // centavos
+  price: number // centavos
   recordedAt: string
 }
 
 interface ProductPrice {
-  productKey: string    // normalized
-  productName: string   // último nome usado para exibição
+  productKey: string // normalized
+  productName: string // último nome usado para exibição
   storeId: string
-  price: number         // centavos
+  price: number // centavos
   updatedAt: string
 }
 
@@ -277,8 +277,8 @@ interface PurchaseHistory {
   id: string
   listId: string
   listName: string
-  totalEstimated: number  // centavos
-  totalActual: number     // centavos
+  totalEstimated: number // centavos
+  totalActual: number // centavos
   itemCount: number
   itemsSummary: ItemSummary[]
   completedAt: string
@@ -309,12 +309,13 @@ Todo componente que lê do store usa `useMounted()`. Para evitar telas em branco
 ```tsx
 const mounted = useMounted()
 
-if (!mounted) return (
-  <div className="space-y-6">
-    <Skeleton className="h-8 w-36" />
-    {/* layout que imita a UI final */}
-  </div>
-)
+if (!mounted)
+  return (
+    <div className="space-y-6">
+      <Skeleton className="h-8 w-36" />
+      {/* layout que imita a UI final */}
+    </div>
+  )
 ```
 
 Todos os hooks (`useState`, `useMemo`, `useSensors`, etc.) devem ser declarados **antes** de qualquer `return` condicional.
@@ -355,7 +356,7 @@ interface ItemSuggestion {
   categoryId?: string
   unit?: Unit
   storeId?: string
-  price?: number  // centavos — melhor preço conhecido
+  price?: number // centavos — melhor preço conhecido
 }
 ```
 
@@ -415,7 +416,7 @@ Usado em `item-card.tsx` para exibir badges (verde = melhor preço, outline = em
 Componentes referenciam variáveis CSS diretamente:
 
 ```tsx
-className="bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]"
+className = 'bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]'
 ```
 
 **Dark mode:** `next-themes` com `attribute="class"`. O `<html>` precisa de `suppressHydrationWarning`.
@@ -494,10 +495,12 @@ Usar `<ConfirmDialog>` de `@/components/ui/confirm-dialog` ao invés de `window.
 `public/sw.js` — service worker manual (sem build plugin), compatível com Turbopack (Next.js 16).
 
 **Estratégias de cache:**
+
 - `/_next/static/**` e `/icons/**` → **CacheFirst** (assets estáticos; servidos do cache imediatamente)
 - Navegação de página (`request.mode === 'navigate'`) → **NetworkFirst** com fallback para cache; redireciona para `/dashboard` se offline e sem cache da página específica
 
 **Ciclo de vida:**
+
 - `install`: `skipWaiting()` imediato
 - `activate`: remove caches antigos (mantém `listafacil-static-v1` e `listafacil-pages-v1`), depois `clients.claim()`
 
@@ -509,7 +512,7 @@ Usar `<ConfirmDialog>` de `@/components/ui/confirm-dialog` ao invés de `window.
 
 ## Guard de armazenamento cheio
 
-O `setItem` do storage Zustand captura `DOMException` com `name === 'QuotaExceededError'` e exibe toast destrutivo: *"Armazenamento cheio. Exporte um backup e limpe o histórico."*
+O `setItem` do storage Zustand captura `DOMException` com `name === 'QuotaExceededError'` e exibe toast destrutivo: _"Armazenamento cheio. Exporte um backup e limpe o histórico."_
 
 ---
 
@@ -517,21 +520,21 @@ O `setItem` do storage Zustand captura `DOMException` com `name === 'QuotaExceed
 
 13 lojas com IDs estáveis. Lojas padrão não podem ser excluídas pela UI.
 
-| ID | Nome |
-|---|---|
-| `store-assai` | Assaí |
-| `store-atacadao` | Atacadão |
-| `store-guanabara` | Guanabara |
-| `store-mundial` | Mundial |
-| `store-prezunic` | Prezunic |
-| `store-carrefour` | Carrefour |
-| `store-ml` | Mercado Livre |
-| `store-amazon` | Amazon |
-| `store-shopee` | Shopee |
-| `store-summer` | Summer Supermercados |
-| `store-rede-economia` | Rede Economia |
-| `store-riosul` | Rio Sul Supermercado |
-| `store-supermarket` | Super Market Supermercados |
+| ID                    | Nome                       |
+| --------------------- | -------------------------- |
+| `store-assai`         | Assaí                      |
+| `store-atacadao`      | Atacadão                   |
+| `store-guanabara`     | Guanabara                  |
+| `store-mundial`       | Mundial                    |
+| `store-prezunic`      | Prezunic                   |
+| `store-carrefour`     | Carrefour                  |
+| `store-ml`            | Mercado Livre              |
+| `store-amazon`        | Amazon                     |
+| `store-shopee`        | Shopee                     |
+| `store-summer`        | Summer Supermercados       |
+| `store-rede-economia` | Rede Economia              |
+| `store-riosul`        | Rio Sul Supermercado       |
+| `store-supermarket`   | Super Market Supermercados |
 
 ---
 
@@ -539,20 +542,20 @@ O `setItem` do storage Zustand captura `DOMException` com `name === 'QuotaExceed
 
 12 categorias com IDs estáveis, ordenadas pelo fluxo natural de um supermercado:
 
-| ID | Nome | Ícone |
-|---|---|---|
-| `cat-hortifruti` | Hortifruti | 🥦 |
-| `cat-acougue` | Açougue | 🥩 |
-| `cat-padaria` | Padaria | 🍞 |
-| `cat-frios` | Frios e Laticínios | 🧀 |
-| `cat-mercado` | Mercearia | 🥫 |
-| `cat-congelados` | Congelados | 🧊 |
-| `cat-bebidas` | Bebidas | 🥤 |
-| `cat-limpeza` | Limpeza | 🧹 |
-| `cat-higiene` | Higiene Pessoal | 🧴 |
-| `cat-utilidades` | Utilidades | 🏠 |
-| `cat-eletronicos` | Eletrônicos | 💻 |
-| `cat-outros` | Outros | 📦 |
+| ID                | Nome               | Ícone |
+| ----------------- | ------------------ | ----- |
+| `cat-hortifruti`  | Hortifruti         | 🥦    |
+| `cat-acougue`     | Açougue            | 🥩    |
+| `cat-padaria`     | Padaria            | 🍞    |
+| `cat-frios`       | Frios e Laticínios | 🧀    |
+| `cat-mercado`     | Mercearia          | 🥫    |
+| `cat-congelados`  | Congelados         | 🧊    |
+| `cat-bebidas`     | Bebidas            | 🥤    |
+| `cat-limpeza`     | Limpeza            | 🧹    |
+| `cat-higiene`     | Higiene Pessoal    | 🧴    |
+| `cat-utilidades`  | Utilidades         | 🏠    |
+| `cat-eletronicos` | Eletrônicos        | 💻    |
+| `cat-outros`      | Outros             | 📦    |
 
 `cat-mercado` mantém o ID original para compatibilidade retroativa (era "Mercado" até v0 do store).
 

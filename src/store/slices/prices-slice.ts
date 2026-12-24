@@ -42,9 +42,7 @@ export const createPricesSlice: StateCreator<AppStore, [], [], PricesSlice> = (s
     const key = productKey.toLowerCase().trim()
     const t = now()
     set((s) => {
-      const idx = s.productPrices.findIndex(
-        (p) => p.productKey === key && p.storeId === storeId
-      )
+      const idx = s.productPrices.findIndex((p) => p.productKey === key && p.storeId === storeId)
       if (idx === -1) return s
       const next = [...s.productPrices]
       next[idx] = { ...next[idx], price: priceCents, updatedAt: t }
@@ -54,9 +52,7 @@ export const createPricesSlice: StateCreator<AppStore, [], [], PricesSlice> = (s
 
   addProductPrice: (productName, storeId, priceCents) => {
     const key = productName.toLowerCase().trim()
-    const exists = get().productPrices.some(
-      (p) => p.productKey === key && p.storeId === storeId
-    )
+    const exists = get().productPrices.some((p) => p.productKey === key && p.storeId === storeId)
     if (exists) return false
     const t = now()
     const record: PriceRecord = {

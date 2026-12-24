@@ -10,14 +10,14 @@ See `prompt.md` for the full feature spec (in Portuguese).
 
 ## Stack
 
-| Layer               | Choice                                           |
-| ------------------- | ------------------------------------------------ |
-| Framework           | Next.js 16 (App Router)                          |
-| Styling             | Tailwind CSS v4 with CSS custom properties       |
-| State / Persistence | Zustand v5 + `persist` middleware → localStorage |
-| Theme               | next-themes (dark mode)                          |
+| Layer               | Choice                                                                                   |
+| ------------------- | ---------------------------------------------------------------------------------------- |
+| Framework           | Next.js 16 (App Router)                                                                  |
+| Styling             | Tailwind CSS v4 with CSS custom properties                                               |
+| State / Persistence | Zustand v5 + `persist` middleware → localStorage                                         |
+| Theme               | next-themes (dark mode)                                                                  |
 | PWA                 | Web App Manifest + Service Worker manual (`public/sw.js`, `components/pwa-register.tsx`) |
-| OCR                 | tesseract.js v7 (lazy-loaded; worker/core/`por` data from jsDelivr on first use) |
+| OCR                 | tesseract.js v7 (lazy-loaded; worker/core/`por` data from jsDelivr on first use)         |
 
 ## Development Commands
 
@@ -113,6 +113,7 @@ The store is split into slices assembled in `use-app-store.ts`. Each slice file 
 State: `lists`, `items`, `categories`, `history`, `stores`, `priceHistory`, `productPrices`
 
 Actions:
+
 - **Lists**: `addList`, `updateList`, `deleteList`, `completeList`, `duplicateList`
 - **Items**: `addItem`, `updateItem`, `deleteItem`, `reorderItems`
 - **Prices**: `updateProductPrice`, `addProductPrice`, `removeProductPrice`
@@ -121,6 +122,7 @@ Actions:
 - **Data**: `importData`
 
 Key action semantics:
+
 - `completeList(id)` builds a `PurchaseHistory` snapshot from current items and marks the list as completed.
 - `duplicateList(id)` copies the list and all its items (with `isPurchased: false`), returns the new list ID.
 - `deleteCategory(id)` also clears `categoryId` on all items that referenced the deleted category.
@@ -196,6 +198,7 @@ When `sortBy === 'store'`, `storeGroups` is a `[storeId | undefined, Item[]][]` 
 ### Price alert (`lib/price-alert.ts`)
 
 `getPriceAlert(name, priceCents, currentStoreId, productPrices, stores)` compares an item's price against other stores. Returns `PriceAlert | null`:
+
 - `{ status: 'best' }` — cheapest store
 - `{ status: 'tie', tiedStoreNames }` — tied with others at the same price
 - `{ status: 'above', betterStoreNames, savings, bestPrice }` — a cheaper store exists
@@ -241,6 +244,7 @@ Note: `cat-mercado` ID is kept for backward compatibility — it was renamed fro
 ### Price Comparator & Stores
 
 The app includes a globally decoupled price comparator that tracks item prices across different stores.
+
 - Store state: `stores` contains default and custom stores. `productPrices` tracks `{ productKey, productName, storeId, price, updatedAt }`. `priceHistory` serves as a historical log (capped at `MAX_PRICE_HISTORY = 500`).
 - Duplicate validation: `addItem` / `updateItem` strictly prevent adding items with the exact same name in a single list.
 - Price badges: In `list-detail-client.tsx`, items display badges via `getPriceAlert()`: green for "Best price", outline for "Tie", and amber ("↓ Loja · -R$ X,XX") showing where to save and how much.
@@ -255,6 +259,7 @@ The store's `setItem` wrapper catches `DOMException` with name `QuotaExceededErr
 ### Store versioning and migration
 
 The store uses `version: 5` in the persist config. The `migrate` function runs automatically on version mismatch:
+
 - v0 → v1: renames "Mercado" → "Mercearia", inserts `cat-congelados` and `cat-utilidades`.
 - v1 → v2: assigns sequential `order` values to items that lack the field.
 - v2 → v3: initializes `stores` with default stores and creates an empty array for `priceHistory`.

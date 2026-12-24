@@ -45,10 +45,7 @@ describe('cleanPriceHistory', () => {
 
   it('keeps all records when none exceed the cutoff', () => {
     store.setState({
-      priceHistory: [
-        makeRecord('r1', daysAgo(10)),
-        makeRecord('r2', daysAgo(20)),
-      ],
+      priceHistory: [makeRecord('r1', daysAgo(10)), makeRecord('r2', daysAgo(20))],
     })
 
     const removed = store.getState().cleanPriceHistory(90)
@@ -59,10 +56,7 @@ describe('cleanPriceHistory', () => {
 
   it('removes all records when all exceed the cutoff', () => {
     store.setState({
-      priceHistory: [
-        makeRecord('r1', daysAgo(200)),
-        makeRecord('r2', daysAgo(150)),
-      ],
+      priceHistory: [makeRecord('r1', daysAgo(200)), makeRecord('r2', daysAgo(150))],
     })
 
     const removed = store.getState().cleanPriceHistory(30)
@@ -85,7 +79,13 @@ describe('cleanPriceHistory', () => {
     store.setState({
       priceHistory: [makeRecord('r1', daysAgo(100))],
       productPrices: [
-        { productKey: 'arroz', productName: 'Arroz', storeId: 'store-1', price: 1000, updatedAt: daysAgo(5) },
+        {
+          productKey: 'arroz',
+          productName: 'Arroz',
+          storeId: 'store-1',
+          price: 1000,
+          updatedAt: daysAgo(5),
+        },
       ],
     })
 
