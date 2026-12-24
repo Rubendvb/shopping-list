@@ -21,3 +21,15 @@ it('clears the highlighted suggestion when the suggestions change', async () => 
   expect(props.onSelect).not.toHaveBeenCalled()
   expect(props.onEnter).toHaveBeenCalledOnce()
 })
+
+it('clears the whole field and keeps the focus on it', async () => {
+  const props = { onChange: vi.fn(), onSelect: vi.fn(), suggestions: [], clearable: true }
+  const { rerender } = render(<ItemNameInput {...props} value="Arroz" />)
+
+  await userEvent.click(screen.getByRole('button', { name: 'Limpar nome' }))
+  expect(props.onChange).toHaveBeenCalledExactlyOnceWith('')
+  expect(screen.getByRole('combobox')).toHaveFocus()
+
+  rerender(<ItemNameInput {...props} value="" />)
+  expect(screen.queryByRole('button', { name: 'Limpar nome' })).not.toBeInTheDocument()
+})

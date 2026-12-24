@@ -93,6 +93,7 @@ function EditItemForm({ item, categories, stores, onClose }: EditFormProps) {
         <Label>Nome *</Label>
         <ItemNameInput
           autoFocus
+          clearable
           value={name}
           onChange={setName}
           onSelect={handleSelectSuggestion}

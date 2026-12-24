@@ -1,7 +1,8 @@
 'use client'
 import { useRef, useState } from 'react'
+import { X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
-import { formatCurrency } from '@/lib/utils'
+import { cn, formatCurrency } from '@/lib/utils'
 import type { ItemSuggestion } from '@/hooks/use-item-suggestions'
 
 interface ItemNameInputProps {
@@ -16,6 +17,8 @@ interface ItemNameInputProps {
   id?: string
   className?: string
   maxLength?: number
+  /** Shows an X button that clears the whole field */
+  clearable?: boolean
 }
 
 export function ItemNameInput({
@@ -29,6 +32,7 @@ export function ItemNameInput({
   id,
   className,
   maxLength,
+  clearable,
 }: ItemNameInputProps) {
   const [open, setOpen] = useState(false)
   const [activeIdx, setActiveIdx] = useState(-1)
@@ -85,7 +89,7 @@ export function ItemNameInput({
         value={value}
         placeholder={placeholder}
         autoFocus={autoFocus}
-        className={className}
+        className={cn(clearable && 'pr-10', className)}
         autoComplete="off"
         maxLength={maxLength}
         role="combobox"
@@ -100,6 +104,21 @@ export function ItemNameInput({
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={handleKeyDown}
       />
+      {clearable && value && (
+        <button
+          type="button"
+          aria-label="Limpar nome"
+          // Keeps the focus on the input, so the mobile keyboard stays open
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            onChange('')
+            inputRef.current?.focus()
+          }}
+          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-md text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      )}
       {showDropdown && (
         <ul
           role="listbox"
