@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { ShoppingCart } from 'lucide-react'
+import { Check } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -46,16 +46,23 @@ function MarkPurchasedContent({
   return (
     <Dialog open onOpenChange={(open) => !open && onCancel()}>
       <DialogContent className="max-w-sm">
-        <DialogHeader>
-          <div className="flex items-center gap-2">
-            <ShoppingCart className="h-5 w-5 text-[var(--primary)] shrink-0" />
-            <DialogTitle>Marcar como comprado</DialogTitle>
-          </div>
-          <DialogDescription className="pt-1">
-            <span className="font-medium text-[var(--foreground)]">{item.name}</span> não tem preço
-            real registrado. Informe o valor pago ou prossiga sem preço.
-          </DialogDescription>
+        {/* Mesmo cabeçalho do "Adicionar item": botão no topo, visível com o teclado aberto */}
+        <DialogHeader className="flex-row items-center justify-between gap-3 space-y-0 pt-6 text-left">
+          <DialogTitle className="leading-tight">Marcar como comprado</DialogTitle>
+          <Button
+            className="h-10 shrink-0"
+            onClick={handleConfirm}
+            disabled={!price}
+            aria-label="Confirmar com preço"
+          >
+            <Check className="h-4 w-4" />
+            Confirmar
+          </Button>
         </DialogHeader>
+        <DialogDescription>
+          <span className="font-medium text-[var(--foreground)]">{item.name}</span> não tem preço
+          real registrado. Informe o valor pago ou prossiga sem preço.
+        </DialogDescription>
 
         <div className="space-y-3">
           <div className="space-y-1">
@@ -84,18 +91,13 @@ function MarkPurchasedContent({
           </div>
         </div>
 
-        <div className="flex flex-col gap-2">
-          <Button onClick={handleConfirm} disabled={!price}>
-            Confirmar com preço
+        <div className="flex gap-2">
+          <Button variant="outline" className="flex-1" onClick={handleSkip}>
+            Marcar sem preço
           </Button>
-          <div className="flex gap-2">
-            <Button variant="outline" className="flex-1" onClick={handleSkip}>
-              Marcar sem preço
-            </Button>
-            <Button variant="ghost" className="flex-1" onClick={onCancel}>
-              Cancelar
-            </Button>
-          </div>
+          <Button variant="ghost" className="flex-1" onClick={onCancel}>
+            Cancelar
+          </Button>
         </div>
       </DialogContent>
     </Dialog>
